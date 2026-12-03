@@ -228,7 +228,7 @@ PyInstaller kann NICHT cross-compilen. Mac-Build auf Mac, Windows-Build auf Wind
 ### GitHub Actions
 
 `.github/workflows/build.yml` baut automatisch für Mac + Windows. **Trigger:** Tag-Push (`v*`).
-Aktueller Versionsstand: zuletzt veröffentlicht **v9.0.0**.
+Aktueller Versionsstand: zuletzt veröffentlicht **v10.1.0** (10-Teams-Feature).
 
 **Drei-Job-Struktur** (seit 2026-05-06, mirror von `build.sh`):
 - `build-macos` läuft auf `macos-14` (Apple Silicon) → installiert `requirements.txt`, baut via `pyinstaller jeopardy.spec`, ad-hoc `codesign --force --deep -s -`, packt mit `ditto -c -k --sequesterRsrc --keepParent` → Artifact **`Jeopardy-macOS-arm64.zip`**.
@@ -239,10 +239,10 @@ Aktueller Versionsstand: zuletzt veröffentlicht **v9.0.0**.
 
 **Release-Workflow für eine neue Version:**
 ```bash
-git tag v9.0.1
-git push origin v9.0.1
+git tag v10.1.1
+git push origin v10.1.1
 gh run watch                       # Build beobachten
-gh release view v9.0.1 --web       # Release im Browser
+gh release view v10.1.1 --web       # Release im Browser
 ```
 
 **Lokales Asset an bestehendes Release anhängen** (z. B. wenn nur lokal gebaut wurde):
