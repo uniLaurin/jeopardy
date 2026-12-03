@@ -231,7 +231,7 @@ PyInstaller kann NICHT cross-compilen. Mac-Build auf Mac, Windows-Build auf Wind
 Aktueller Versionsstand: zuletzt veröffentlicht **v10.1.0** (10-Teams-Feature).
 
 **Drei-Job-Struktur** (seit 2026-05-06, mirror von `build.sh`):
-- `build-macos` läuft auf `macos-14` (Apple Silicon) → installiert `requirements.txt`, baut via `pyinstaller jeopardy.spec`, ad-hoc `codesign --force --deep -s -`, packt mit `ditto -c -k --sequesterRsrc --keepParent` → Artifact **`Jeopardy-macOS-arm64.zip`**.
+- `build-macos` läuft auf `macos-15` (Apple Silicon; `macos-14` wurde von GitHub abgeschaltet, Stand 2026-12) → installiert `requirements.txt`, baut via `pyinstaller jeopardy.spec`, ad-hoc `codesign --force --deep -s -`, packt mit `ditto -c -k --sequesterRsrc --keepParent` → Artifact **`Jeopardy-macOS-arm64.zip`**.
 - `build-windows` läuft auf `windows-latest` → `requirements.txt` + PyInstaller + `Compress-Archive` → Artifact **`Jeopardy-Windows.zip`**.
 - `release` (ubuntu-latest, `permissions: contents: write`) lädt beide Artifacts und hängt sie via `softprops/action-gh-release@v2` mit `--generate-notes` an ein Release.
 
