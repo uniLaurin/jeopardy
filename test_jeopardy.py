@@ -99,7 +99,7 @@ class TestTeamConfiguration(unittest.TestCase):
 
     def test_default_teams_count(self):
         self.assertGreaterEqual(len(r.teams), 2)
-        self.assertLessEqual(len(r.teams), 6)
+        self.assertLessEqual(len(r.teams), r.MAX_TEAMS)
 
     def test_teams_have_required_fields(self):
         for team in r.teams:
@@ -108,7 +108,7 @@ class TestTeamConfiguration(unittest.TestCase):
             self.assertTrue(len(team["name"]) > 0)
 
     def test_team_palette_has_enough_colors(self):
-        self.assertGreaterEqual(len(r.TEAM_PALETTE), 6)
+        self.assertGreaterEqual(len(r.TEAM_PALETTE), r.MAX_TEAMS)
 
     def test_team_points_matches_teams(self):
         r.reset_game_state()

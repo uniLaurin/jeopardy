@@ -391,23 +391,40 @@ class IntroScreen:
         teams = list(r.teams)
         if not teams:
             return
+        # Bis 6 Teams: eine Reihe. Ab 7 Teams: zwei Reihen (z. B. 5 + 5),
+        # damit die Karten auch auf kleinen Screens nicht übers Fenster ragen.
+        two_rows = len(teams) > 6
+        per_row = math.ceil(len(teams) / 2) if two_rows else len(teams)
+
         # Karten-Breite dynamisch — bei vielen Teams nicht übers Fenster rauswachsen
         gap = max(16, int(self.w * 0.012))
         max_total = int(self.w * 0.85)
         card_w = min(
             200,
             int(self.w * 0.13),
-            (max_total - (len(teams) - 1) * gap) // len(teams)
+            (max_total - (per_row - 1) * gap) // per_row
         )
         card_w = max(100, card_w)  # Mindestbreite, damit Name lesbar bleibt
-        card_h = int(self.h * 0.19)
-        total_w = len(teams) * card_w + (len(teams) - 1) * gap
-        start_x = self.cx - total_w // 2
-        y = int(self.h * 0.38)
+        if two_rows:
+            # Zwei Reihen zwischen Gold-Linie (~0.20h) und Stats (~0.60h)
+            card_h = int(self.h * 0.14)
+            row_gap = int(self.h * 0.02)
+            y0 = int(self.h * 0.27)
+            delay = 250  # schnellerer Offset, damit Stats nicht überlappen
+        else:
+            card_h = int(self.h * 0.19)
+            row_gap = 0
+            y0 = int(self.h * 0.38)
+            delay = 350
 
         for i, team in enumerate(teams):
-            x = start_x + i * (card_w + gap)
-            self._after(i * 350, lambda x=x, y=y, w=card_w, h=card_h, t=team:
+            row = i // per_row
+            col = i % per_row
+            n_in_row = min(per_row, len(teams) - row * per_row)
+            row_w = n_in_row * card_w + (n_in_row - 1) * gap
+            x = self.cx - row_w // 2 + col * (card_w + gap)
+            y = y0 + row * (card_h + row_gap)
+            self._after(i * delay, lambda x=x, y=y, w=card_w, h=card_h, t=team:
                         self._build_team_card(x, y, w, h, t))
 
     def _build_team_card(self, x, y, w, h, team):

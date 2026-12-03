@@ -11,6 +11,7 @@ Eingaben werden beim Tab-Wechsel automatisch übernommen (Teams aus UI gelesen,
 Fragen gespeichert) damit der Start-Tab immer aktuelle Infos anzeigt.
 """
 
+import math
 import tkinter as tk
 import resources as r
 
@@ -92,7 +93,7 @@ class ColorPicker(tk.Toplevel):
             swatch = tk.Frame(self, bg=color, width=50, height=50,
                               highlightbackground=GOLD, highlightthickness=1,
                               cursor="hand2")
-            swatch.grid(row=i // 3, column=i % 3, padx=4, pady=4)
+            swatch.grid(row=i // 5, column=i % 5, padx=4, pady=4)
             swatch.bind("<Button-1>", lambda e, c=color: self._pick(c))
             swatch.bind("<Enter>", lambda e, s=swatch: s.config(highlightthickness=3))
             swatch.bind("<Leave>", lambda e, s=swatch: s.config(highlightthickness=1))
@@ -322,12 +323,14 @@ class SettingsScreen:
         # (truthy), wodurch ein `or`-Fallback nicht greift und card_w negativ
         # wird. Die geplante Grid-Breite steht fest aus der place-Geometrie.
         grid_w = self.content_w - 60
-        card_w = (grid_w - 40) // 3  # 3 Karten pro Zeile, 20px Abstand
+        # Bis 6 Teams: 3 Karten pro Zeile; darüber 5 pro Zeile (max. 2 Zeilen)
+        per_row = 3 if len(r.teams) <= 6 else 5
+        card_w = (grid_w - (per_row - 1) * 20) // per_row  # 20px Abstand
         card_h = 150
 
         for i, team in enumerate(r.teams):
-            col = i % 3
-            row = i // 3
+            col = i % per_row
+            row = i // per_row
             cx = col * (card_w + 20)
             cy = row * (card_h + 20)
 
@@ -376,7 +379,7 @@ class SettingsScreen:
         self._update_key_info()
 
     def _add_team(self):
-        if len(r.teams) >= 6:
+        if len(r.teams) >= r.MAX_TEAMS:
             return
         palette_idx = len(r.teams) % len(r.TEAM_PALETTE)
         r.teams.append({
@@ -386,7 +389,7 @@ class SettingsScreen:
         self._rebuild_team_rows()
 
     def _remove_team(self):
-        if len(r.teams) <= 2:
+        if len(r.teams) <= r.MIN_TEAMS:
             return
         r.teams.pop()
         self._rebuild_team_rows()
@@ -403,11 +406,20 @@ class SettingsScreen:
         self.team_rows[team_idx] = (entry, color_lbl, color)
 
     def _update_key_info(self):
-        parts = ["Tasten im Spiel:"]
-        for i, team in enumerate(r.teams):
-            parts.append(f"  {i + 1}={team['name']}")
-        parts.append(f"  {len(r.teams) + 1}=Niemand")
-        self.key_info_label.config(text="   ".join(parts))
+        n = len(r.teams)
+        nobody = r.nobody_key_label(n)
+        if n <= 6:
+            parts = ["Tasten im Spiel:"]
+            for i, team in enumerate(r.teams):
+                parts.append(f"  {r.team_key(i)}={team['name']}")
+            parts.append(f"  {nobody}=Niemand")
+            text = "   ".join(parts)
+        else:
+            # Kompakt — 10 Namen passen nicht in eine Zeile
+            team_range = "1–9, 0" if n == 10 else f"1–{n}"
+            text = (f"Tasten im Spiel:   {team_range} = Team 1–{n}"
+                    f"   {nobody} = Niemand")
+        self.key_info_label.config(text=text)
 
     def _read_teams_from_ui(self):
         for i, (entry, _, color) in enumerate(self.team_rows):
@@ -1046,15 +1058,22 @@ class SettingsScreen:
 
         # Team-Namen zeigen
         y += 34
+        # Ab 7 Teams zweispaltig, damit die Liste nicht aus der Box läuft
+        n_cols = 1 if len(r.teams) <= 6 else 2
+        n_rows = math.ceil(len(r.teams) / n_cols)
+        col_w = 420
         for i, team in enumerate(r.teams):
+            col = i // n_rows
+            row_y = y + (i % n_rows) * 30
+            col_x = col * col_w
             swatch = tk.Frame(self.summary_content, bg=team["color"],
                               highlightbackground=GOLD, highlightthickness=1)
-            swatch.place(x=20, y=y, width=24, height=24)
+            swatch.place(x=col_x + 20, y=row_y, width=24, height=24)
             tk.Label(
                 self.summary_content, text=team["name"],
                 font=(r.FONT, r.FONT_SMALL), fg="white", bg=DARK_BLUE, anchor="w"
-            ).place(x=55, y=y, width=400, height=24)
-            y += 30
+            ).place(x=col_x + 55, y=row_y, width=col_w - 70, height=24)
+        y += n_rows * 30
 
         y += 15
 

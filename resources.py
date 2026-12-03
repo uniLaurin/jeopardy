@@ -308,7 +308,48 @@ class FlatButton(tk.Frame):
 # ---------------------------------------------------------------------------
 
 # Verfügbare Teamfarben (im Settings Color-Picker anwählbar)
-TEAM_PALETTE = ["green", "red", "purple", "orange", "#2196F3", "#FF69B4"]
+TEAM_PALETTE = [
+    "green", "red", "purple", "orange", "#2196F3", "#FF69B4",
+    "#00BCD4", "#FFEB3B", "#8D6E63", "#FFFFFF",
+]
+
+# Team-Anzahl-Grenzen (Settings: +/- Buttons)
+MIN_TEAMS = 2
+MAX_TEAMS = 10
+
+
+# ---------------------------------------------------------------------------
+# Tastenbelegung im Spiel
+# ---------------------------------------------------------------------------
+# Teams: 1-9, Team 10 = "0".
+# Niemand: N+1 (wie bisher); bei 9 Teams wird daraus "0",
+# bei 10 Teams "ß" (Fallback "-" für Tastaturen ohne ß, gleiche Position).
+
+def team_key(idx):
+    """Taste (als Zeichen) für das Team mit Index idx (0-basiert)."""
+    return str((idx + 1) % 10)
+
+
+def nobody_key_label(num_teams):
+    """Anzeige-Name der Niemand-Taste für num_teams Teams."""
+    if num_teams >= 10:
+        return "ß"
+    return str((num_teams + 1) % 10)
+
+
+def key_to_team_index(char, num_teams):
+    """Liefert den Team-Index für ein gedrücktes Zeichen oder None."""
+    for i in range(num_teams):
+        if char == team_key(i):
+            return i
+    return None
+
+
+def is_nobody_key(char, keysym, num_teams):
+    """True, wenn die gedrückte Taste die Niemand-Taste ist."""
+    if num_teams >= 10:
+        return char in ("ß", "-") or keysym in ("ssharp", "minus")
+    return char == nobody_key_label(num_teams)
 
 # Default-Teams (werden in settings.py überschrieben)
 teams = [

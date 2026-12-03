@@ -12,7 +12,7 @@ Jeopardy-Quizspiel für Firmenevents (ursprünglich ERGO). Komplett in **reinem 
 |---|---|
 | `main.py` | Einstiegspunkt, sequentieller Flow |
 | `startscreen.py` | Tkinter Canvas Animation (Typewriter-Titel, Gold-Linie, pulsierender Text mit Farbwechsel, Vignette-Effekt) |
-| `settings.py` | Settings Screen mit 4 Tabs (TEAMS / FRAGENSET / DESIGN / START): Team-Config (2-6 Teams), Fragenset-Editor (JSON CRUD), Theme-Auswahl, Hover/Focus-Effekte |
+| `settings.py` | Settings Screen mit 4 Tabs (TEAMS / FRAGENSET / DESIGN / START): Team-Config (2-10 Teams, `r.MIN_TEAMS`/`r.MAX_TEAMS`), Fragenset-Editor (JSON CRUD), Theme-Auswahl, Hover/Focus-Effekte |
 | `intro.py` | Cinematic Intro-Sequenz zwischen Settings und Game: 9 Animations-Phasen (Letter-Drop, Tagline, Team-Cards, Stats, "DRÜCKE ENTER"-Pulse). Audio parallel via `audio_player`. Dauer ~18 s aktive Animation + Hold-State |
 | `game.py` | Jeopardy-Board mit Flip-Animationen, Raised-Relief-Buttons, Hover-Effekte, dynamische Teams, 30-Sekunden-Timer-Audio pro Frage |
 | `scores.py` | Animiertes Balkendiagramm mit Gewinner-Hervorhebung (Gold-Border), Titel + Footer |
@@ -146,9 +146,19 @@ String-Format (`"Frage"`) zu `{"q": "Frage", "a": ""}` normalisiert.
 
 **Skip:** `Enter`, `KP_Enter` oder `Escape` schließt das Intro jederzeit (nicht nur während der Hold-Phase). Escape setzt zusätzlich `intro.skipped = True`.
 
-**Team-Card-Layout ist responsive:** `card_w` wird dynamisch aus Fensterbreite berechnet (`card_w = min(200, 0.13*w, (0.85*w - gaps) // n_teams)`), damit 6 Teams auch auf 1024px-Screens passen.
+**Team-Card-Layout ist responsive:** `card_w` wird dynamisch aus Fensterbreite berechnet (`card_w = min(200, 0.13*w, (0.85*w - gaps) // n_teams)`), damit 6 Teams auch auf 1024px-Screens passen. **Ab 7 Teams zwei Reihen** (z. B. 5 + 5, Karten-Höhe 0.14h ab y=0.27h, Offset 250 ms statt 350 ms), damit nichts mit den Stats kollidiert.
 
 **Color-Blending-Helper** (`_blend(c1, c2, t)`) simuliert Alpha-Fading durch RGB-Interpolation, da Canvas-Items kein `alpha` haben. Fade-in = Text startet in Hintergrund-Farbe (unsichtbar) und interpoliert zu Ziel-Farbe.
+
+### Viele Teams (7–10)
+
+Layout-Anpassungen, die erst ab 7 Teams greifen (bis 6 bleibt alles wie vorher):
+- **Settings TEAMS-Tab:** 5 Karten pro Zeile statt 3; Tasten-Info kompakt (`1–9, 0 = Team 1–10   ß = Niemand`) statt Namensliste
+- **Settings START-Tab:** Team-Liste zweispaltig
+- **Game-Score-Bar:** kleinere Schrift (13/17 statt 16/20), Namen-Label auf Abschnittsbreite begrenzt (abschneiden statt überlappen)
+- **Scores:** `compact`-Modus in `BLabel` (kleinere Schrift), Balken-Abstand 20 statt 50px. Balkenbreite wird **inkl. Abständen** berechnet (fixte auch Überlauf bei 6 Teams auf ~1440px)
+- **Intro:** zwei Karten-Reihen (s. o.)
+- `TEAM_PALETTE` hat 10 Farben, Color-Picker zeigt 5 Spalten
 
 ### Mockups
 
@@ -217,18 +227,34 @@ PyInstaller kann NICHT cross-compilen. Mac-Build auf Mac, Windows-Build auf Wind
 
 ### GitHub Actions
 
-`.github/workflows/build.yml` baut automatisch für Mac + Windows.
-**Trigger:** Nur bei Tag-Push (`v*`), z.B.: `git tag v1.0.0 && git push --tags`
+`.github/workflows/build.yml` baut automatisch für Mac + Windows. **Trigger:** Tag-Push (`v*`).
+Aktueller Versionsstand: zuletzt veröffentlicht **v9.0.0**.
 
-**BEKANNTES PROBLEM:** Die GitHub Action wurde gepusht, aber noch nie ausgeführt. Es fehlt noch ein Tag-Push zum Testen. Mögliche Probleme:
-- macOS Runner: `.app` Bundle-Struktur könnte ZIP-Probleme verursachen
-- Windows Runner: tkinter ist bei `actions/setup-python` dabei, sollte funktionieren
-- Release Job: `softprops/action-gh-release@v2` braucht `permissions: contents: write`
-- **pygame-Installation im Workflow** muss ggf. mit `pip install -r requirements.txt` ergänzt werden, falls der Workflow noch hardcoded `pip install pyinstaller` nutzt
+**Drei-Job-Struktur** (seit 2026-05-06, mirror von `build.sh`):
+- `build-macos` läuft auf `macos-14` (Apple Silicon) → installiert `requirements.txt`, baut via `pyinstaller jeopardy.spec`, ad-hoc `codesign --force --deep -s -`, packt mit `ditto -c -k --sequesterRsrc --keepParent` → Artifact **`Jeopardy-macOS-arm64.zip`**.
+- `build-windows` läuft auf `windows-latest` → `requirements.txt` + PyInstaller + `Compress-Archive` → Artifact **`Jeopardy-Windows.zip`**.
+- `release` (ubuntu-latest, `permissions: contents: write`) lädt beide Artifacts und hängt sie via `softprops/action-gh-release@v2` mit `--generate-notes` an ein Release.
+
+**Wichtig:** Der Workflow muss `pip install -r requirements.txt` machen (nicht nur pyinstaller) — sonst fehlt pygame und Audio failed silent. Ad-hoc-Codesign + ditto sind nicht optional, sonst ist die `.app` auf anderen Macs "beschädigt" oder Bundle-Metadaten fehlen.
+
+**Release-Workflow für eine neue Version:**
+```bash
+git tag v9.0.1
+git push origin v9.0.1
+gh run watch                       # Build beobachten
+gh release view v9.0.1 --web       # Release im Browser
+```
+
+**Lokales Asset an bestehendes Release anhängen** (z. B. wenn nur lokal gebaut wurde):
+```bash
+gh release upload <tag> dist/Jeopardy-macOS-arm64.zip --clobber
+```
+
+Achtung: Actions löst das Gatekeeper-Problem nicht (Runner hat keine Apple Developer ID). Nutzer müssen einmalig `xattr -cr ~/Downloads/Jeopardy.app` ausführen.
 
 ## Bekannte Probleme / TODOs
 
-1. **GitHub Actions noch nicht getestet** — Tag `v1.0.0` muss gepusht werden um den Build auszulösen. Actions löst das Gatekeeper-Problem nicht (Runner hat keine Developer ID) — echtes Signing bräuchte Apple Developer Account (99€/Jahr) + Notarization.
+1. **Gatekeeper / kein echtes Codesigning** — Actions signiert nur ad-hoc; Nutzer müssen einmalig `xattr -cr ~/Downloads/Jeopardy.app` ausführen. Echtes Signing bräuchte Apple Developer Account (99€/Jahr) + Notarization.
 2. **Settings Screen Layout** — Bei sehr kleinen/großen Bildschirmen könnte das .place()-Layout nicht optimal aussehen
 3. **Font "Arial Rounded MT Bold"** — Fallback auf "Arial" → "Helvetica" eingebaut, aber nicht auf einem System ohne den Font getestet
 4. **Startscreen nach Settings** — Wenn man im Settings Escape drückt, beendet sich die App komplett (kein Zurück zum Startscreen)
@@ -244,7 +270,7 @@ PyInstaller kann NICHT cross-compilen. Mac-Build auf Mac, Windows-Build auf Wind
 - Font immer über `r.FONT` referenzieren (nie hardcoded)
 - **Farben immer über `resources.py`-Konstanten** (`r.BLUE`, `r.GOLD`, etc.) — nie `"blue"` oder hardcoded Hex. Ausnahmen: pure Grautöne (`#404040` für Borders), die theme-neutral sind.
 - Layout: `.place()` Geometry Manager durchgehend
-- Tastenbelegung: `1`-`N` für Teams, `N+1` für Niemand (dynamisch), `Space` stoppt Frage-Timer-Audio, `A` deckt Antwort auf (wenn `show_answers=true` und Antwort hinterlegt)
+- Tastenbelegung: `1`-`N` für Teams, `N+1` für Niemand (dynamisch), `Space` stoppt Frage-Timer-Audio, `A` deckt Antwort auf (wenn `show_answers=true` und Antwort hinterlegt). **Team 10 = `0`**, Niemand bei 9 Teams = `0`, bei 10 Teams = `ß` (Fallback `-`, keysym `ssharp`/`minus`). Logik zentral in `resources.py`: `team_key(idx)`, `nobody_key_label(n)`, `key_to_team_index(char, n)`, `is_nobody_key(char, keysym, n)` — nie in GUI-Modulen nachbauen.
 - **Buttons:** Primär = Gold-Hintergrund, Sekundär = Grau mit Gold-Hover (via `_make_secondary_btn` / `_bind_hover`)
 - **Eingabefelder:** Gold Focus-Border via `_bind_focus_border`
 - **Card-Layout** in Settings: `CardFrame`-Klasse für visuelle Sektions-Trennung

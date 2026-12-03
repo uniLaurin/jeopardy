@@ -34,7 +34,7 @@ class BLabel(tk.Label):
     """
 
     def __init__(self, master, team_name, team_color, points, is_winner,
-                 p_width, p_height, p_y, p_x, **kwargs):
+                 p_width, p_height, p_y, p_x, compact=False, **kwargs):
         self.y = p_y          # Y-Position (wird während Animation aktualisiert)
         self.x = p_x          # X-Position (statisch)
         self.is_winner = is_winner
@@ -61,7 +61,11 @@ class BLabel(tk.Label):
         self.shadow.lower()  # Hinter den Balken schieben
 
         # --- Team-Name unter dem Balken (in Teamfarbe) ---
-        name_font_size = 22 if is_winner else 18  # Gewinner etwas größer
+        # Gewinner etwas größer; bei vielen Teams (compact) insgesamt kleiner
+        if compact:
+            name_font_size = 16 if is_winner else 13
+        else:
+            name_font_size = 22 if is_winner else 18
         self.name_label = tk.Label(
             master, text=team_name,
             font=(r.FONT, name_font_size, "bold"),
@@ -74,7 +78,7 @@ class BLabel(tk.Label):
         # --- Punktzahl in Weiß unter dem Team-Namen ---
         self.points_label = tk.Label(
             master, text=f"{points} Punkte",
-            font=(r.FONT, 16, "bold"),
+            font=(r.FONT, 13 if compact else 16, "bold"),
             fg="white", bg=BLUE
         )
         self.points_label.place(x=self.x + p_width // 2,
@@ -128,12 +132,18 @@ def run():
 
     # --- Layout-Berechnung für die Balken ---
     num_teams = len(r.teams)
-    block_width = min(200, (screen_w - 100) // max(num_teams, 1))
+    compact = num_teams > 6
+    bar_gap = 20 if compact else 50  # Abstand zwischen Balken
+    # Breite inkl. Abständen berechnen, damit nichts über den Rand ragt
+    block_width = min(
+        200,
+        (screen_w - 100 - (num_teams - 1) * bar_gap) // max(num_teams, 1)
+    )
     block_height = 6  # Starthöhe der Balken (wachsen dann durch Animation)
     allpoints = sum(r.values) * len(r.categories)  # Max. erreichbare Punkte
 
-    # Balken horizontal zentrieren (50px Abstand zwischen Balken)
-    total_width = block_width * num_teams + (num_teams - 1) * 50
+    # Balken horizontal zentrieren
+    total_width = block_width * num_teams + (num_teams - 1) * bar_gap
     start_x = (screen_w - total_width) / 2
     base_y = (screen_h / 2) + 180  # Basislinie aller Balken
 
@@ -148,7 +158,8 @@ def run():
         lbl = BLabel(
             root, team["name"], team["color"], r.team_points[i], is_winner,
             p_width=block_width, p_height=block_height,
-            p_x=start_x + (block_width + 50) * i, p_y=base_y - block_height,
+            p_x=start_x + (block_width + bar_gap) * i, p_y=base_y - block_height,
+            compact=compact,
             background=GOLD, borderwidth=2, relief="solid",
             highlightbackground=GOLD, highlightthickness=2,
             font=(r.FONT, 20, "bold")

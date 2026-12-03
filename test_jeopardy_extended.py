@@ -424,8 +424,9 @@ class TestResourcesConsistency(unittest.TestCase):
         self.assertEqual(len(r.TEAM_PALETTE), len(set(r.TEAM_PALETTE)))
 
     def test_team_palette_sufficient_for_max_teams(self):
-        """User can have up to 6 teams; palette must have at least 6 colors."""
-        self.assertGreaterEqual(len(r.TEAM_PALETTE), 6)
+        """User can have up to MAX_TEAMS teams; palette must cover all of them."""
+        self.assertEqual(r.MAX_TEAMS, 10)
+        self.assertGreaterEqual(len(r.TEAM_PALETTE), r.MAX_TEAMS)
 
     def test_default_categories_match_questions_length(self):
         for i, cat in enumerate(r.categories):
@@ -571,25 +572,44 @@ class TestMainFlowBranching(unittest.TestCase):
 # ===========================================================================
 
 class TestKeyboardKeyMapping(unittest.TestCase):
-    """Test that the team-key parsing logic in keyboard_input handles all
-    valid team counts (2-6)."""
+    """Test the team-key helpers in resources.py for all valid team counts
+    (2-10): Teams 1-9, Team 10 = '0'; Niemand = N+1 ('0' bei 9, 'ß' bei 10)."""
 
-    def test_team_keys_for_each_count(self):
-        """For N teams, valid keys are '1'..str(N) and str(N+1) for 'Niemand'."""
-        for num_teams in range(2, 7):
-            valid_team_keys = [str(i + 1) for i in range(num_teams)]
-            niemand_key = str(num_teams + 1)
-            self.assertEqual(len(valid_team_keys), num_teams)
-            self.assertNotIn(niemand_key, valid_team_keys)
-            # All single-character (since num_teams ≤ 6, max key is '7')
-            for k in valid_team_keys + [niemand_key]:
-                self.assertEqual(len(k), 1)
+    def test_up_to_eight_teams_unchanged(self):
+        """2-8 Teams: wie bisher '1'..'N' für Teams, 'N+1' für Niemand."""
+        for n in range(2, 9):
+            for i in range(n):
+                self.assertEqual(r.key_to_team_index(str(i + 1), n), i)
+            self.assertIsNone(r.key_to_team_index(str(n + 1), n))
+            self.assertTrue(r.is_nobody_key(str(n + 1), str(n + 1), n))
+            self.assertEqual(r.nobody_key_label(n), str(n + 1))
 
     def test_max_six_teams_uses_keys_1_to_7(self):
-        """6 teams → keys '1','2','3','4','5','6' for teams, '7' for Niemand."""
-        num_teams = 6
-        keys = [str(i + 1) for i in range(num_teams)] + [str(num_teams + 1)]
+        keys = [r.team_key(i) for i in range(6)] + [r.nobody_key_label(6)]
         self.assertEqual(keys, ["1", "2", "3", "4", "5", "6", "7"])
+
+    def test_nine_teams_nobody_is_zero(self):
+        self.assertEqual(r.nobody_key_label(9), "0")
+        self.assertTrue(r.is_nobody_key("0", "0", 9))
+        self.assertIsNone(r.key_to_team_index("0", 9))
+        self.assertEqual(r.key_to_team_index("9", 9), 8)
+
+    def test_ten_teams_zero_is_team_ten_and_sharp_s_is_nobody(self):
+        keys = [r.team_key(i) for i in range(10)]
+        self.assertEqual(keys, ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"])
+        self.assertEqual(r.key_to_team_index("0", 10), 9)
+        self.assertEqual(r.nobody_key_label(10), "ß")
+        self.assertTrue(r.is_nobody_key("ß", "ssharp", 10))
+        self.assertTrue(r.is_nobody_key("-", "minus", 10))  # Fallback ohne ß
+        self.assertFalse(r.is_nobody_key("0", "0", 10))
+        self.assertIsNone(r.key_to_team_index("ß", 10))
+
+    def test_other_keys_are_ignored(self):
+        for n in range(2, 11):
+            self.assertIsNone(r.key_to_team_index("a", n))
+            self.assertIsNone(r.key_to_team_index("", n))
+            self.assertFalse(r.is_nobody_key("a", "a", n))
+            self.assertFalse(r.is_nobody_key(" ", "space", n))
 
 
 # ===========================================================================
@@ -726,7 +746,7 @@ class TestSettingsLoadingBehavior(unittest.TestCase):
             except Exception:
                 pass
 
-    def test_cannot_exceed_six_teams(self):
+    def test_cannot_exceed_max_teams(self):
         import tkinter as tk
         import settings
         r.ensure_default_questionset()
@@ -736,12 +756,15 @@ class TestSettingsLoadingBehavior(unittest.TestCase):
         root.withdraw()
         try:
             scr = settings.SettingsScreen(root)
-            # Force to 6 teams
-            r.teams = [{"name": f"T{i}", "color": r.TEAM_PALETTE[i % 6]}
-                       for i in range(6)]
+            # Force to MAX_TEAMS (10) teams
+            r.teams = [{"name": f"T{i}", "color": r.TEAM_PALETTE[i]}
+                       for i in range(r.MAX_TEAMS)]
             scr._rebuild_team_rows()
             scr._add_team()  # Should be no-op
-            self.assertEqual(len(r.teams), 6)
+            self.assertEqual(len(r.teams), r.MAX_TEAMS)
+            # Two-column summary + key info must build without error
+            scr._update_key_info()
+            self.assertIn("ß = Niemand", scr.key_info_label.cget("text"))
         finally:
             r.teams = original_teams
             try:

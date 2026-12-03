@@ -9,7 +9,8 @@ Struktur:
 Haupt-Interaktion:
     1. User klickt einen Wert-Button → `button_click()`
     2. Button "flippt" auf Vollbild und zeigt die Frage (`flip()`)
-    3. Moderator drückt Team-Nummer (1-N) oder Niemand-Taste (N+1)
+    3. Moderator drückt Team-Taste (1-9, Team 10 = 0) oder Niemand-Taste
+       (N+1, bei 9 Teams 0, bei 10 Teams ß)
     4. Button schrumpft weg, Punkte werden zugewiesen (`keyboard_input()` + `set_org()`)
     5. Bei 0 verbleibenden Fragen → Fenster schließt automatisch
 
@@ -137,14 +138,14 @@ class LButton(tk.Label):
         State "question":
             SPACE       → Audio stop (Frage bleibt)
             'a'/'A'     → Wenn Antwort verfügbar + show_answers: Flip zur Antwort
-            '1'..'N'    → Punkte + Audio stop. Wenn Antwort verfügbar +
+            Team-Taste  → Punkte + Audio stop (1-9, Team 10 = '0'). Wenn Antwort verfügbar +
                            show_answers: Flip zu State 3 statt direkt zu Board.
-            'N+1'       → Niemand. Genauso State 3 wenn Antwort verfügbar.
+            Niemand     → (N+1 / '0' / 'ß') Genauso State 3 wenn Antwort verfügbar.
 
         State "answer_manual":
-            '1'..'N'    → Punkte. Karte bleibt auf Antwort-Seite (State 3),
+            Team-Taste  → Punkte. Karte bleibt auf Antwort-Seite (State 3),
                            jede weitere Taste schließt zum Board.
-            'N+1'       → Niemand → State 3.
+            Niemand     → State 3.
             sonstige    → Zurück zur Frage (State 1).
 
         State "answer_post_score":
@@ -153,8 +154,8 @@ class LButton(tk.Label):
         global _flip_in_progress
 
         num_teams = len(r.teams)
-        team_keys = {str(i + 1) for i in range(num_teams)}
-        nobody_key = str(num_teams + 1)
+        team_idx = r.key_to_team_index(event.char, num_teams)
+        is_nobody = r.is_nobody_key(event.char, event.keysym, num_teams)
         has_answer = bool(self._answer_text) and bool(getattr(r, "show_answers", False))
 
         # --- State: answer_post_score ---
@@ -169,8 +170,8 @@ class LButton(tk.Label):
         # --- State: answer_manual ---
         if self._answer_state == "answer_manual":
             # Punkte-Tasten: Punkte vergeben + State 3
-            if event.char in team_keys:
-                idx = int(event.char) - 1
+            if team_idx is not None:
+                idx = team_idx
                 self._answered = True
                 r.team_points[idx] += self.wertigkeit
                 self.config(foreground=r.teams[idx]["color"])
@@ -179,7 +180,7 @@ class LButton(tk.Label):
                 self.config(text=self._answer_text_display())
                 _update_team_scores()
                 return
-            if event.char == nobody_key:
+            if is_nobody:
                 self._answered = True
                 self._answer_state = "answer_post_score"
                 self.config(text=self._answer_text_display())
@@ -202,8 +203,8 @@ class LButton(tk.Label):
             return
 
         # Team-Tasten
-        if event.char in team_keys:
-            idx = int(event.char) - 1
+        if team_idx is not None:
+            idx = team_idx
             self._answered = True
             audio.stop_music()
             self.config(foreground=r.teams[idx]["color"])
@@ -222,7 +223,7 @@ class LButton(tk.Label):
             return
 
         # Niemand-Taste
-        if event.char == nobody_key:
+        if is_nobody:
             self._answered = True
             audio.stop_music()
             self.config(foreground="black")
@@ -479,20 +480,24 @@ def _create_team_bar(root, sw, sh):
 
     # Team-Einträge gleichmäßig verteilen
     section_w = sw // num_teams
+    # Bei vielen Teams kleinere Schrift; Label-Breite begrenzt auf den
+    # eigenen Abschnitt, damit lange Namen abgeschnitten statt überlappt werden
+    name_size = 16 if num_teams <= 6 else 13
+    pts_size = 20 if num_teams <= 6 else 17
     for i, team in enumerate(r.teams):
         cx = section_w * i + section_w // 2  # Zentrum des Abschnitts
 
         # Team-Name in der Teamfarbe
         tk.Label(
             root, text=team["name"],
-            font=(r.FONT, 16, "bold"),
+            font=(r.FONT, name_size, "bold"),
             fg=team["color"], bg=BLUE
-        ).place(x=cx, y=bar_y + 2, anchor="n")
+        ).place(x=cx, y=bar_y + 2, anchor="n", width=section_w - 10)
 
         # Punktestand in Weiß (wird live aktualisiert)
         pts_lbl = tk.Label(
             root, text=str(r.team_points[i]),
-            font=(r.FONT, 20, "bold"),
+            font=(r.FONT, pts_size, "bold"),
             fg="white", bg=BLUE
         )
         pts_lbl.place(x=cx, y=bar_y + 28, anchor="n")
