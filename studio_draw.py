@@ -190,7 +190,22 @@ class StudioButton(tk.Canvas):
         self.bind("<Enter>", lambda e: self._set_hover(True))
         self.bind("<Leave>", lambda e: self._set_hover(False))
         self.bind("<ButtonRelease-1>", self._release)
+        self.bind("<Configure>", self._resize)
         self._draw()
+
+    def _resize(self, event):
+        self._set_size(event.width, event.height - 4)
+
+    def _set_size(self, bw, bh):
+        bw, bh = int(bw), int(bh)
+        if (bw, bh) != (self.bw, self.bh) and bw > 0 and bh > 0:
+            self.bw, self.bh = bw, bh
+            self._draw()
+
+    def place(self, **kw):
+        """Wie Canvas.place — übernimmt width/height sofort in die Zeichnung."""
+        self._set_size(kw.get("width", self.bw), kw.get("height", self.bh + 4) - 4)
+        super().place(**kw)
 
     def _colors(self):
         if self.kind == "primary":

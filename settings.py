@@ -1,10 +1,14 @@
 """
-Settings-Screen mit Tab-Navigation (Mockup 3: Tabbed Interface).
+Settings als Szene im TV-Studio-Look (gleiche Bedienung wie vorher).
 
-Drei Tabs:
+Vier Tabs:
     TEAMS      — Teamanzahl, Namen und Farben konfigurieren
     FRAGENSET  — Fragensets auswählen, erstellen, bearbeiten, löschen
+    DESIGN     — 10 Themes als Mini-Vorschau (draw_theme_preview)
     START      — Zusammenfassung + großer "SPIEL STARTEN" Button
+
+Die Widgets liegen direkt auf app.root über dem App-Canvas (Hintergrund +
+Header sind Canvas-Items) und werden beim Verlassen der Szene zerstört.
 
 Nur ein Tab ist gleichzeitig sichtbar. Umschalten per Klick auf die Tab-Buttons.
 Eingaben werden beim Tab-Wechsel automatisch übernommen (Teams aus UI gelesen,
@@ -13,63 +17,62 @@ Fragen gespeichert) damit der Start-Tab immer aktuelle Infos anzeigt.
 
 import math
 import tkinter as tk
+
+import anim
 import resources as r
+import studio_draw as sd
+from scene import Scene
 
-# Farbkonstanten aus dem zentralen Ressourcen-Modul laden
-# Werden in run() per _rebind_colors() aus r.* aktualisiert (Theme-Support)
-BLUE = r.BLUE
-GOLD = r.GOLD
-DARK_BLUE = r.DARK_BLUE
-CARD_BG = r.CARD_BG
-BORDER_BLUE = r.BORDER_BLUE
-HOVER_GOLD = r.HOVER_GOLD
-ACTIVE_GOLD = r.ACTIVE_GOLD
-LABEL_GRAY = r.LABEL_GRAY
-
-# Inaktive Tab-Farbe (wird in _rebind_colors aus dem Theme abgeleitet)
-TAB_INACTIVE_BG = r.DARK_BLUE
-TAB_HOVER_BG = r.CARD_BG
+TAB_SLIDE_MS = 350
+CONTENT_SLIDE_MS = 300
+CONTENT_SLIDE_PX = 12
 
 
 def _rebind_colors():
-    """Aktualisiert alle lokalen Farb-Aliase aus r.* (nach Theme-Wechsel)."""
+    """Setzt die lokalen Farb-Aliase aus den Studio-Slots des aktiven Themes.
+
+    Die alten Namen bleiben, bedeuten jetzt aber:
+        BLUE        → BG_MID   (Grundton)
+        GOLD        → ACCENT
+        CARD_BG     → DIM      (Panel-Hintergrund)
+        DARK_BLUE   → Eingabefeld-Hintergrund (DIM, 30 % dunkler)
+        BORDER_BLUE → CAT_BG   (1-px-Rahmen)
+    """
     global BLUE, GOLD, DARK_BLUE, CARD_BG, BORDER_BLUE
-    global HOVER_GOLD, ACTIVE_GOLD, LABEL_GRAY, TAB_INACTIVE_BG, TAB_HOVER_BG
-    BLUE = r.BLUE
-    GOLD = r.GOLD
-    DARK_BLUE = r.DARK_BLUE
-    CARD_BG = r.CARD_BG
-    BORDER_BLUE = r.BORDER_BLUE
+    global HOVER_GOLD, ACTIVE_GOLD, LABEL_GRAY
+    BLUE = r.BG_MID
+    GOLD = r.ACCENT
+    CARD_BG = r.DIM
+    DARK_BLUE = anim.blend(r.DIM, "#000000", 0.3)
+    BORDER_BLUE = r.CAT_BG
     HOVER_GOLD = r.HOVER_GOLD
     ACTIVE_GOLD = r.ACTIVE_GOLD
     LABEL_GRAY = r.LABEL_GRAY
-    TAB_INACTIVE_BG = r.DARK_BLUE
-    TAB_HOVER_BG = r.CARD_BG
+
+
+_rebind_colors()
 
 
 # ---------------------------------------------------------------------------
 # Hover / Focus helpers
 # ---------------------------------------------------------------------------
 
-def _bind_focus_border(entry, normal_bg=DARK_BLUE, focus_highlight=GOLD):
-    """Zeigt einen goldenen Rahmen an, wenn ein Eingabefeld den Fokus hat."""
-    entry.config(highlightbackground=BORDER_BLUE, highlightcolor=focus_highlight,
+def _bind_focus_border(entry, focus_highlight=None):
+    """Zeigt einen Akzent-Rahmen an, wenn ein Eingabefeld den Fokus hat."""
+    entry.config(highlightbackground=BORDER_BLUE, highlightcolor=focus_highlight or GOLD,
                  highlightthickness=2)
 
 
 def _make_secondary_btn(parent, text, command, width=80, height=35, font_size=12):
-    """Erstellt einen sekundären Button (grau), der bei Hover gold wird.
+    """Sekundärer Studio-Button (Kachel-Look, Akzent-Schrift)."""
+    return sd.StudioButton(parent, text, command, kind="secondary", width=width,
+                           height=height, font_size=font_size, bg=CARD_BG)
 
-    Nutzt FlatButton aus resources.py, damit das Rendering auf Mac und
-    Windows identisch ist (tk.Button ignoriert auf macOS die bg-Option).
-    """
-    return r.FlatButton(
-        parent, text=text, command=command,
-        bg="#555555", fg="white",
-        hover_bg=GOLD, hover_fg=BLUE,
-        active_bg=ACTIVE_GOLD,
-        font=(r.FONT, font_size, "bold"),
-    )
+
+def _make_primary_btn(parent, text, command, width=200, height=42, font_size=14):
+    """Primärer Studio-Button (Akzent-Farbe)."""
+    return sd.StudioButton(parent, text, command, kind="primary", width=width,
+                           height=height, font_size=font_size, bg=CARD_BG)
 
 
 # ---------------------------------------------------------------------------
@@ -111,17 +114,23 @@ class ColorPicker(tk.Toplevel):
 # Settings Screen (Tabbed)
 # ---------------------------------------------------------------------------
 
-class SettingsScreen:
-    """Tabbed Settings-Screen mit drei Tabs: TEAMS, FRAGENSET, START."""
+class SettingsScene(Scene):
+    """Settings-Szene mit vier Tabs: TEAMS, FRAGENSET, DESIGN, START."""
 
-    def __init__(self, root):
+    def __init__(self, app, on_start, on_quit, on_theme_change):
+        super().__init__(app)
+        self.on_start = on_start
+        self.on_quit = on_quit
+        self.on_theme_change = on_theme_change
+
+    def enter(self):
         _rebind_colors()
-        self.root = root
-        self.root.configure(bg=BLUE)
-        self.root.attributes("-fullscreen", True)
-
-        self.sw = root.winfo_screenwidth()
-        self.sh = root.winfo_screenheight()
+        self.root = self.app.root
+        self.sw = self.app.w
+        self.sh = self.app.h
+        before = set(self.root.winfo_children())
+        self._underline_tween = None
+        self._content_tween = None
 
         # Editor-Zustand
         self.editor_data = None
@@ -160,27 +169,28 @@ class SettingsScreen:
         self._refresh_set_listbox()
         self._update_key_info()
 
-        # Startzustand: TEAMS-Tab zeigen
-        self._switch_tab("teams")
+        # Alle neuen Top-Level-Widgets gehören der Szene (exit() zerstört sie)
+        self.widgets.extend(w for w in self.root.winfo_children() if w not in before)
 
-        # Escape beendet die Anwendung
-        self.root.bind("<Escape>", lambda e: self._quit_app())
-        self.root.protocol("WM_DELETE_WINDOW", self._quit_app)
+        # Startzustand: TEAMS-Tab zeigen
+        self._switch_tab("teams", animate=False)
+
+    def on_key(self, event):
+        if event.keysym == "Escape":
+            self._quit_app()
 
     # ------------------------------------------------------------------
     # Header + Tab Navigation
     # ------------------------------------------------------------------
 
     def _build_header(self):
-        """Überschrift 'JEOPARDY! SETUP' mit goldener Trennlinie."""
-        tk.Label(
-            self.root, text="JEOPARDY! SETUP",
-            font=(r.FONT, r.FONT_TITLE, "bold"), fg=GOLD, bg=BLUE
-        ).place(x=self.sw // 2, y=20, anchor="n")
-
-        canvas = tk.Canvas(self.root, bg=BLUE, highlightthickness=0, height=4)
-        canvas.place(x=self.sw // 2 - 300, y=95, width=600, height=4)
-        canvas.create_line(0, 2, 600, 2, fill=GOLD, width=3)
+        """Studio-Hintergrund + Überschrift 'SETUP' mit Akzent-Linie (Canvas-Items)."""
+        c = self.app.canvas
+        sd.radial_background(c, self.sw, self.sh, self.tag)
+        sd.shadow_text(c, self.sw / 2, 20, "SETUP", (r.FONT, r.FONT_TITLE, "bold"),
+                       GOLD, self.tag, offset=3, anchor="n")
+        c.create_line(self.sw / 2 - 300, 97, self.sw / 2 + 300, 97, fill=GOLD, width=3,
+                      tags=(self.tag,))
 
     def _build_tab_navigation(self):
         """Baut die drei Tab-Buttons unter dem Header auf."""
@@ -195,28 +205,27 @@ class SettingsScreen:
         self._tab_nav_y = nav_y
         self._tab_nav_h = nav_h
 
+        # Tab-Leiste als Panel hinter den Tabs
+        tk.Frame(self.root, bg=CARD_BG, highlightbackground=BORDER_BLUE,
+                 highlightthickness=1).place(x=36, y=nav_y - 4, width=total_w + 8,
+                                             height=nav_h + 8)
         tabs = [("teams", "TEAMS"), ("fragenset", "FRAGENSET"),
                 ("design", "DESIGN"), ("start", "START")]
         for i, (key, label) in enumerate(tabs):
-            btn = r.FlatButton(
-                self.root, text=label,
-                command=lambda k=key: self._switch_tab(k),
-                bg=TAB_INACTIVE_BG, fg=LABEL_GRAY,
-                hover_bg=TAB_HOVER_BG, hover_fg=GOLD,
-                active_bg=TAB_HOVER_BG,
-                font=(r.FONT, 18, "bold"),
-            )
             bx = 40 + i * tab_w
             bw = tab_w - 4
+            btn = sd.StudioButton(self.root, label, lambda k=key: self._switch_tab(k),
+                                  kind="tab", width=bw, height=nav_h - 4, font_size=18,
+                                  bg=CARD_BG)
             btn.place(x=bx, y=nav_y, width=bw, height=nav_h)
             self._tab_geom[key] = (bx, nav_y, bw, nav_h)
             self.tab_buttons[key] = btn
 
-        # Goldene Unterstreichung für aktiven Tab (wird dynamisch repositioniert)
+        # Akzent-Unterstreichung für den aktiven Tab (gleitet per Tween)
         self.tab_underline = tk.Frame(self.root, bg=GOLD)
-        # Position wird in _switch_tab gesetzt
+        self._underline_pos = None   # (x, w), gesetzt in _switch_tab
 
-    def _switch_tab(self, tab_name):
+    def _switch_tab(self, tab_name, animate=True):
         """Wechselt zum angegebenen Tab. Blendet alle anderen aus."""
         # Beim Verlassen von TEAMS/FRAGENSET: Zustand übernehmen
         if self.current_tab == "teams":
@@ -226,27 +235,44 @@ class SettingsScreen:
 
         self.current_tab = tab_name
 
-        # Tab-Button-Farben aktualisieren. Der aktive Tab wird "gelockt",
-        # damit Hover-Events ihn nicht mehr zurückfärben.
         for key, btn in self.tab_buttons.items():
-            if key == tab_name:
-                btn.set_state(CARD_BG, GOLD, locked=True)
-            else:
-                btn.set_state(TAB_INACTIVE_BG, LABEL_GRAY, locked=False)
+            btn.set_active(key == tab_name)
 
-        # Goldene Unterstreichung unter aktiven Tab schieben
-        # Verwendet die gespeicherte Geometrie statt winfo_x() (das vor dem
-        # ersten Mapping 0 zurückgeben würde).
+        # Unterstreichung gleitet zum aktiven Tab. Gespeicherte Geometrie statt
+        # winfo_x() (das vor dem ersten Mapping 0 liefert).
         bx, by, bw, bh = self._tab_geom[tab_name]
-        self.tab_underline.place(x=bx, y=by + bh - 4, width=bw, height=4)
+        uy = by + bh - 4
+        if self._underline_tween is not None:
+            self._underline_tween.cancel()
+        if self._underline_pos is None or not animate:
+            self.tab_underline.place(x=bx, y=uy, width=bw, height=4)
+        else:
+            x0, w0 = self._underline_pos
 
-        # Frames umschalten
+            def slide(p):
+                self.tab_underline.place(x=anim.lerp(x0, bx, p), y=uy,
+                                         width=anim.lerp(w0, bw, p), height=4)
+
+            self._underline_tween = self.tween(TAB_SLIDE_MS, slide, anim.ease_out_cubic)
+        self._underline_pos = (bx, bw)
+        self.tab_underline.lift()
+
+        # Frames umschalten; neuer Inhalt gleitet 12 px von unten ein
+        if self._content_tween is not None:
+            self._content_tween.cancel()
         for key, frame in self.tab_frames.items():
-            if key == tab_name:
-                frame.place(x=self.content_x, y=self.content_y,
-                            width=self.content_w, height=self.content_h)
-            else:
+            if key != tab_name:
                 frame.place_forget()
+        frame = self.tab_frames[tab_name]
+        geo = dict(x=self.content_x, width=self.content_w, height=self.content_h)
+        if animate:
+            frame.place(y=self.content_y + CONTENT_SLIDE_PX, **geo)
+            self._content_tween = self.tween(
+                CONTENT_SLIDE_MS,
+                lambda p: frame.place(y=self.content_y + CONTENT_SLIDE_PX * (1 - p), **geo),
+                anim.ease_out_cubic)
+        else:
+            frame.place(y=self.content_y, **geo)
 
         # START-Tab: Zusammenfassung aktualisieren
         if tab_name == "start":
@@ -259,10 +285,7 @@ class SettingsScreen:
     def _build_teams_tab(self):
         """Baut den TEAMS-Tab auf: Steuerzeile + Grid mit Team-Karten."""
         tab = tk.Frame(self.root, bg=CARD_BG,
-                       highlightbackground=GOLD, highlightthickness=0)
-        # Goldene Akzentlinie links (wie in Mockup)
-        accent = tk.Frame(tab, bg=GOLD)
-        accent.place(x=0, y=0, width=4, relheight=1)
+                       highlightbackground=BORDER_BLUE, highlightthickness=1)
 
         self.tab_frames["teams"] = tab
 
@@ -280,10 +303,8 @@ class SettingsScreen:
             fg=LABEL_GRAY, bg=CARD_BG
         ).place(x=30, y=ctrl_y + 8)
 
-        minus_btn = r.FlatButton(
-            tab, text="-", command=self._remove_team,
-            font=(r.FONT, 20, "bold"),
-        )
+        minus_btn = _make_secondary_btn(tab, "−", self._remove_team, width=40, height=40,
+                                        font_size=20)
         minus_btn.place(x=125, y=ctrl_y, width=40, height=40)
 
         self.team_count_label = tk.Label(
@@ -292,10 +313,8 @@ class SettingsScreen:
         )
         self.team_count_label.place(x=170, y=ctrl_y, width=50, height=40)
 
-        plus_btn = r.FlatButton(
-            tab, text="+", command=self._add_team,
-            font=(r.FONT, 20, "bold"),
-        )
+        plus_btn = _make_secondary_btn(tab, "+", self._add_team, width=40, height=40,
+                                       font_size=20)
         plus_btn.place(x=225, y=ctrl_y, width=40, height=40)
 
         # Key-Info-Box rechts neben der Anzahl-Steuerung
@@ -318,6 +337,7 @@ class SettingsScreen:
         for widget in self.team_grid.winfo_children():
             widget.destroy()
         self.team_rows.clear()
+        self.team_stripes = []
 
         # Bewusst NICHT winfo_width() — das liefert vor dem ersten Mapping 1
         # (truthy), wodurch ein `or`-Fallback nicht greift und card_w negativ
@@ -334,39 +354,41 @@ class SettingsScreen:
             cx = col * (card_w + 20)
             cy = row * (card_h + 20)
 
-            # Team-Karte mit dunklem Hintergrund
+            # Team-Karte: Panel mit 6-px-Farbstreifen links
             card = tk.Frame(
-                self.team_grid, bg=DARK_BLUE,
-                highlightbackground=BORDER_BLUE, highlightthickness=2
+                self.team_grid, bg=CARD_BG,
+                highlightbackground=BORDER_BLUE, highlightthickness=1
             )
             card.place(x=cx, y=cy, width=card_w, height=card_h)
+            stripe = tk.Frame(card, bg=team["color"])
+            stripe.place(x=0, y=0, width=6, relheight=1)
+            self.team_stripes.append(stripe)
 
-            # "Team N" Label
             tk.Label(
-                card, text=f"Team {i + 1}", font=(r.FONT, r.FONT_SMALL, "bold"),
-                fg=LABEL_GRAY, bg=DARK_BLUE
-            ).place(x=15, y=12)
+                card, text=f"TEAM {i + 1} · TASTE {r.team_key(i)}",
+                font=(r.FONT, r.FONT_SMALL, "bold"), fg=LABEL_GRAY, bg=CARD_BG
+            ).place(x=21, y=12)
 
             # Name-Eingabefeld
             entry = tk.Entry(
                 card, font=(r.FONT, r.FONT_BODY, "bold"),
-                bg=CARD_BG, fg=GOLD, insertbackground=GOLD, relief="flat"
+                bg=DARK_BLUE, fg="white", insertbackground=GOLD, relief="flat"
             )
-            entry.place(x=15, y=40, width=card_w - 30, height=38)
+            entry.place(x=21, y=40, width=card_w - 36, height=38)
             entry.insert(0, team["name"])
             _bind_focus_border(entry)
 
             # Farbwahl-Label + Swatch
             tk.Label(
                 card, text="Farbe:", font=(r.FONT, r.FONT_SMALL),
-                fg=LABEL_GRAY, bg=DARK_BLUE
-            ).place(x=15, y=95)
+                fg=LABEL_GRAY, bg=CARD_BG
+            ).place(x=21, y=95)
 
             color_lbl = tk.Label(
-                card, bg=team["color"], relief="solid", borderwidth=2,
+                card, bg=team["color"], relief="flat", borderwidth=0,
                 cursor="hand2"
             )
-            color_lbl.place(x=75, y=92, width=50, height=32)
+            color_lbl.place(x=81, y=92, width=50, height=32)
             color_lbl.bind("<Button-1>", lambda e, idx=i: self._open_color_picker(idx))
             color_lbl.bind("<Enter>", lambda e, lbl=color_lbl: lbl.config(
                 highlightbackground=GOLD, highlightthickness=3))
@@ -403,22 +425,21 @@ class SettingsScreen:
         r.teams[team_idx]["color"] = color
         entry, color_lbl, _ = self.team_rows[team_idx]
         color_lbl.config(bg=color)
+        self.team_stripes[team_idx].config(bg=color)
         self.team_rows[team_idx] = (entry, color_lbl, color)
 
     def _update_key_info(self):
         n = len(r.teams)
         nobody = r.nobody_key_label(n)
         if n <= 6:
-            parts = ["Tasten im Spiel:"]
-            for i, team in enumerate(r.teams):
-                parts.append(f"  {r.team_key(i)}={team['name']}")
-            parts.append(f"  {nobody}=Niemand")
-            text = "   ".join(parts)
+            parts = [f"{r.team_key(i)} = {team['name']}" for i, team in enumerate(r.teams)]
+            parts.append(f"{nobody} = Niemand")
+            text = "TASTEN IM SPIEL     " + "   ·   ".join(parts)
         else:
             # Kompakt — 10 Namen passen nicht in eine Zeile
             team_range = "1–9, 0" if n == 10 else f"1–{n}"
-            text = (f"Tasten im Spiel:   {team_range} = Team 1–{n}"
-                    f"   {nobody} = Niemand")
+            text = (f"TASTEN IM SPIEL     {team_range} = Team 1–{n}"
+                    f"   ·   {nobody} = Niemand")
         self.key_info_label.config(text=text)
 
     def _read_teams_from_ui(self):
@@ -438,9 +459,8 @@ class SettingsScreen:
 
     def _build_fragenset_tab(self):
         """Baut den FRAGENSET-Tab auf: links Selector, rechts Editor."""
-        tab = tk.Frame(self.root, bg=CARD_BG)
-        accent = tk.Frame(tab, bg=GOLD)
-        accent.place(x=0, y=0, width=4, relheight=1)
+        tab = tk.Frame(self.root, bg=CARD_BG,
+                       highlightbackground=BORDER_BLUE, highlightthickness=1)
 
         self.tab_frames["fragenset"] = tab
 
@@ -477,10 +497,8 @@ class SettingsScreen:
         del_btn.place(x=sel_x + 160, y=sel_y + 320, width=140, height=36)
 
         # Speichern-Button (prominent, gold)
-        save_btn = r.FlatButton(
-            tab, text="Speichern", command=self._save_set,
-            font=(r.FONT, r.FONT_BUTTON, "bold"),
-        )
+        save_btn = _make_primary_btn(tab, "Speichern", self._save_set, width=sel_w,
+                                     height=42, font_size=r.FONT_BUTTON)
         save_btn.place(x=sel_x, y=sel_y + 370, width=sel_w, height=42)
 
         # Status-Label unter dem Save-Button
@@ -501,7 +519,7 @@ class SettingsScreen:
 
         self.set_name_entry = tk.Entry(
             tab, font=(r.FONT, r.FONT_BUTTON),
-            bg=DARK_BLUE, fg=GOLD, insertbackground=GOLD, relief="flat"
+            bg=DARK_BLUE, fg="white", insertbackground=GOLD, relief="flat"
         )
         self.set_name_entry.place(x=ed_x + 80, y=ed_y - 4, width=ed_w - 100, height=36)
         _bind_focus_border(self.set_name_entry)
@@ -526,7 +544,7 @@ class SettingsScreen:
 
         self.values_entry = tk.Entry(
             tab, font=(r.FONT, r.FONT_BUTTON),
-            bg=DARK_BLUE, fg=GOLD, insertbackground=GOLD, relief="flat"
+            bg=DARK_BLUE, fg="white", insertbackground=GOLD, relief="flat"
         )
         self.values_entry.place(x=ed_x + 80, y=ed_y - 4, width=ed_w - 100, height=36)
         _bind_focus_border(self.values_entry)
@@ -574,7 +592,7 @@ class SettingsScreen:
 
         self.cat_name_entry = tk.Entry(
             tab, font=(r.FONT, r.FONT_SMALL),
-            bg=DARK_BLUE, fg=GOLD, insertbackground=GOLD, relief="flat"
+            bg=DARK_BLUE, fg="white", insertbackground=GOLD, relief="flat"
         )
         self.cat_name_entry.place(x=cat_x + 90, y=cat_name_y - 4, width=cat_col_w - 90, height=30)
         _bind_focus_border(self.cat_name_entry)
@@ -696,15 +714,15 @@ class SettingsScreen:
 
             # Frage-Feld
             q_entry = tk.Entry(
-                self.q_frame, font=(r.FONT, 11),
-                bg=DARK_BLUE, fg=GOLD, insertbackground=GOLD, relief="flat"
+                self.q_frame, font=(r.FONT, 12),
+                bg=DARK_BLUE, fg="white", insertbackground=GOLD, relief="flat"
             )
             q_entry.place(x=75, y=row_y, width=frame_w - 85, height=32)
             _bind_focus_border(q_entry)
 
             # Antwort-Feld direkt darunter
             a_entry = tk.Entry(
-                self.q_frame, font=(r.FONT, 11),
+                self.q_frame, font=(r.FONT, 10),
                 bg=DARK_BLUE, fg=LABEL_GRAY, insertbackground=GOLD, relief="flat"
             )
             a_entry.place(x=75, y=row_y + 36, width=frame_w - 85, height=32)
@@ -824,7 +842,7 @@ class SettingsScreen:
         # State im Editor-Dict aktualisieren, damit beim nächsten Tab-Wechsel kein Drift
         self.editor_data["show_answers"] = self.show_answers_var.get()
         self.status_label.config(text="Gespeichert!", fg=r.SUCCESS_GREEN)
-        self.root.after(3000, lambda: self.status_label.config(text=""))
+        self.later(3000, lambda: self.status_label.config(text=""))
         self._refresh_set_listbox()
         for i, (fn, _) in enumerate(self._sets):
             if fn == self.editor_filename:
@@ -868,122 +886,77 @@ class SettingsScreen:
     def _set_status(self, text):
         self.status_label.config(text=text, fg=r.ERROR_RED)
         if text:
-            self.root.after(3000, lambda: self.status_label.config(text=""))
+            self.later(3000, lambda: self.status_label.config(text=""))
 
     # ------------------------------------------------------------------
     # DESIGN Tab (Theme-Auswahl)
     # ------------------------------------------------------------------
 
     def _build_design_tab(self):
-        """Baut den DESIGN-Tab: 4 Theme-Karten mit Farbvorschau + Auswahl."""
-        tab = tk.Frame(self.root, bg=CARD_BG)
-        accent = tk.Frame(tab, bg=GOLD)
-        accent.place(x=0, y=0, width=4, relheight=1)
+        """DESIGN-Tab: 10 Theme-Karten (5×2) mit Mini-Vorschau des Boards."""
+        tab = tk.Frame(self.root, bg=CARD_BG,
+                       highlightbackground=BORDER_BLUE, highlightthickness=1)
         self.tab_frames["design"] = tab
 
         tk.Label(
             tab, text="FARB-DESIGN", font=(r.FONT, r.FONT_SECTION, "bold"),
             fg=GOLD, bg=CARD_BG
         ).place(x=30, y=20)
-
         tk.Label(
             tab,
             text="Wähle ein Farbschema. Die Änderung wird sofort übernommen.",
             font=(r.FONT, r.FONT_SMALL), fg=LABEL_GRAY, bg=CARD_BG
         ).place(x=30, y=60)
 
-        # Karten-Grid (2x2)
-        grid = tk.Frame(tab, bg=CARD_BG)
-        grid_y = 100
-        grid_h = self.content_h - grid_y - 30
-        grid.place(x=30, y=grid_y, width=self.content_w - 60, height=grid_h)
-
+        grid_x, grid_y = 30, 100
+        grid_w = self.content_w - 60
+        grid_h = self.content_h - grid_y - 20
+        cols, rows, gap = 5, 2, 20
+        label_h = 30
+        card_w = (grid_w - (cols - 1) * gap) // cols
+        card_h = (grid_h - (rows - 1) * gap) // rows
+        prev_h = min(card_h - label_h, int(card_w * 0.82))
         self._theme_cards = {}
-        theme_keys = list(r.THEMES.keys())
-        card_w = (self.content_w - 60 - 30) // 2
-        card_h = (grid_h - 30) // 2
+        for i, key in enumerate(r.THEME_ORDER):
+            cx = grid_x + (i % cols) * (card_w + gap)
+            cy = grid_y + (i // cols) * (card_h + gap)
+            self._build_theme_card(tab, key, cx, cy, card_w, prev_h, label_h)
 
-        for i, key in enumerate(theme_keys):
-            col = i % 2
-            row = i // 2
-            cx = col * (card_w + 30)
-            cy = row * (card_h + 30)
-            self._build_theme_card(grid, key, cx, cy, card_w, card_h)
-
-    def _build_theme_card(self, parent, key, x, y, w, h):
-        """Baut eine einzelne Theme-Karte mit Farbvorschau und Klick-Handler."""
+    def _build_theme_card(self, parent, key, x, y, w, h, label_h):
+        """Eine Theme-Karte: Canvas mit Board-Vorschau + Name darunter."""
         theme = r.THEMES[key]
         is_active = (key == r.current_theme_name)
-
-        border_color = GOLD if is_active else BORDER_BLUE
-        border_thick = 3 if is_active else 2
-
-        card = tk.Frame(
-            parent, bg=theme["CARD_BG"],
-            highlightbackground=border_color, highlightthickness=border_thick,
-            cursor="hand2"
-        )
-        card.place(x=x, y=y, width=w, height=h)
-
-        # Theme-Name
-        tk.Label(
-            card, text=theme["label"], font=(r.FONT, 20, "bold"),
-            fg=theme["GOLD"], bg=theme["CARD_BG"]
-        ).place(x=20, y=20)
-
-        # Beschreibung
-        tk.Label(
-            card, text=theme["description"], font=(r.FONT, r.FONT_SMALL),
-            fg=theme["LABEL_GRAY"], bg=theme["CARD_BG"]
-        ).place(x=20, y=55)
-
-        # Farb-Swatches: Primär / Akzent / Hintergrund
-        swatch_y = 100
-        swatch_w = 60
-        swatch_h = 60
-        swatches = [
-            (theme["BLUE"], "Primär"),
-            (theme["GOLD"], "Akzent"),
-            (theme["DARK_BLUE"], "Eingabe"),
-            (theme["LABEL_GRAY"], "Label"),
-        ]
-        for j, (color, label) in enumerate(swatches):
-            sx = 20 + j * (swatch_w + 12)
-            sw = tk.Frame(card, bg=color,
-                          highlightbackground=theme["GOLD"], highlightthickness=1)
-            sw.place(x=sx, y=swatch_y, width=swatch_w, height=swatch_h)
-            tk.Label(
-                card, text=label, font=(r.FONT, 10),
-                fg=theme["LABEL_GRAY"], bg=theme["CARD_BG"]
-            ).place(x=sx, y=swatch_y + swatch_h + 4, width=swatch_w, anchor="nw")
-
-        # Aktiv-Marker
+        canvas = tk.Canvas(parent, width=w, height=h, highlightthickness=2,
+                           highlightbackground=GOLD if is_active else CARD_BG,
+                           bg=theme["BG_EDGE"], cursor="hand2")
+        canvas.place(x=x, y=y, width=w, height=h)
+        sd.draw_theme_preview(canvas, 0, 0, w, h, theme, "pv")
         if is_active:
-            tk.Label(
-                card, text="AKTIV", font=(r.FONT, 12, "bold"),
-                fg=theme["CARD_BG"], bg=theme["GOLD"], padx=10, pady=3
-            ).place(relx=1.0, y=20, x=-20, anchor="ne")
+            canvas.create_rectangle(w - 62, 6, w - 6, 26, fill=GOLD, outline="",
+                                    tags=("pv",))
+            canvas.create_text(w - 34, 16, text="AKTIV", fill=r.DIM,
+                               font=(r.FONT, 10, "bold"), tags=("pv",))
+        label = tk.Label(parent, text=theme["label"], font=(r.FONT, r.FONT_SMALL, "bold"),
+                         fg=GOLD if is_active else "white", bg=CARD_BG, cursor="hand2")
+        label.place(x=x, y=y + h + 4, width=w, height=label_h - 6)
 
-        # Klick-Handler (auf Card + allen Kindern, damit man überall klicken kann)
         def on_click(_e, k=key):
             self._select_theme(k)
-        card.bind("<Button-1>", on_click)
-        for child in card.winfo_children():
-            child.bind("<Button-1>", on_click)
-
-        self._theme_cards[key] = card
+        canvas.bind("<Button-1>", on_click)
+        label.bind("<Button-1>", on_click)
+        self._theme_cards[key] = canvas
 
     def _select_theme(self, name):
-        """Wendet ein Theme an, speichert es und baut den Settings-Screen neu auf."""
+        """Übernimmt ungespeicherte Eingaben, wendet das Theme an und meldet den
+        Wechsel. main.py baut daraufhin eine neue SettingsScene auf."""
         if name == r.current_theme_name:
             return
-        r.apply_theme(name)
-        r.save_current_theme(name)
-        self.theme_changed = True
-        # Settings-State in r persistieren, damit Restart die Teams/Set behält
         self._read_teams_from_ui()
         self._save_current_questions()
-        self.root.destroy()
+        r.apply_theme(name)
+        r.save_current_theme(name)
+        # erst nach dem Klick-Handler umbauen (das Widget wird dabei zerstört)
+        self.root.after_idle(self.on_theme_change)
 
     # ------------------------------------------------------------------
     # START Tab
@@ -991,9 +964,8 @@ class SettingsScreen:
 
     def _build_start_tab(self):
         """Baut den START-Tab auf: Zusammenfassung + großer Start-Button."""
-        tab = tk.Frame(self.root, bg=CARD_BG)
-        accent = tk.Frame(tab, bg=GOLD)
-        accent.place(x=0, y=0, width=4, relheight=1)
+        tab = tk.Frame(self.root, bg=CARD_BG,
+                       highlightbackground=BORDER_BLUE, highlightthickness=1)
 
         self.tab_frames["start"] = tab
 
@@ -1029,11 +1001,8 @@ class SettingsScreen:
                                y=box_y + box_h + 30, anchor="n")
 
         # Großer "SPIEL STARTEN" Button
-        start_btn = r.FlatButton(
-            tab, text=">>> SPIEL STARTEN <<<",
-            command=self._start_game,
-            font=(r.FONT, 24, "bold"),
-        )
+        start_btn = _make_primary_btn(tab, "SPIEL STARTEN", self._start_game,
+                                      width=500, height=70, font_size=24)
         start_btn.place(x=self.content_w // 2,
                         y=box_y + box_h + 70, anchor="n",
                         width=500, height=70)
@@ -1109,9 +1078,7 @@ class SettingsScreen:
 
     def _quit_app(self):
         """Beendet die gesamte Anwendung ohne das Spiel zu starten."""
-        self.root.destroy()
-        import sys
-        sys.exit(0)
+        self.on_quit()
 
     def _start_game(self):
         self._save_current_questions()
@@ -1155,25 +1122,5 @@ class SettingsScreen:
                 return
 
         self.game_started = True
-        self.root.destroy()
+        self.on_start()
 
-
-def run():
-    # Restart-Schleife: bei Theme-Wechsel wird destroy() aufgerufen und wir
-    # bauen den Screen mit den neuen Farben frisch auf.
-    while True:
-        root = tk.Tk()
-        root.title("Jeopardy! Setup")
-        screen = SettingsScreen(root)
-        root.mainloop()
-        if not screen.theme_changed:
-            break
-        # Flag zurücksetzen + nächste Iteration
-        screen.theme_changed = False
-
-    # game_started-Flag nach außen propagieren wird nicht benötigt — main.py
-    # ruft game.run() ohnehin im Anschluss auf.
-
-
-if __name__ == "__main__":
-    run()

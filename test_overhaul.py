@@ -533,3 +533,59 @@ def test_studio_button_calls_command_on_release():
     t.set_active(True)
     assert t.active
     root.destroy()
+
+
+# ---------------------------------------------------------------------------
+# Task 11: SettingsScene
+# ---------------------------------------------------------------------------
+
+def _settings(on_theme=lambda: None, on_start=lambda: None):
+    import settings, scene
+    app = scene.App(fullscreen=False, size=(1440, 900))
+    app.root.withdraw()
+    s = settings.SettingsScene(app, on_start=on_start, on_quit=lambda: None,
+                               on_theme_change=on_theme)
+    app.show(s, transition=False)
+    return app, s
+
+
+def test_all_tabs_switch():
+    app, s = _settings()
+    for t in ("teams", "fragenset", "design", "start"):
+        s._switch_tab(t)
+        assert s.current_tab == t
+    app.quit()
+
+
+def test_theme_change_keeps_unsaved_team_names():
+    themes = []
+    app, s = _settings(on_theme=lambda: themes.append(r.current_theme_name))
+    entry = s.team_rows[0][0]
+    entry.delete(0, "end")
+    entry.insert(0, "Die Füchse")
+    s._select_theme("royal")
+    app.root.update()
+    assert r.teams[0]["name"] == "Die Füchse" and r.current_theme_name == "royal"
+    assert themes == ["royal"]
+    app.quit()
+    r.apply_theme("classic")
+    r.save_current_theme("classic")
+
+
+def test_settings_widgets_removed_on_exit():
+    app, s = _settings()
+    assert s.widgets
+    app.scene.exit()
+    assert [w for w in app.root.winfo_children() if w is not app.canvas] == []
+    app.quit()
+
+
+def test_studio_button_redraws_to_placed_size():
+    import studio_draw as sd
+    root = tk.Tk()
+    root.withdraw()
+    b = sd.StudioButton(root, "X", None, width=80, height=30)
+    b.place(x=0, y=0, width=200, height=50)
+    root.update()
+    assert (b.bw, b.bh) == (200, 46)
+    root.destroy()

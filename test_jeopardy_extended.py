@@ -26,6 +26,21 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import resources as r
 
 
+def _settings_app():
+    import scene
+    app = scene.App(fullscreen=False, size=(1440, 900))
+    app.root.withdraw()
+    return app
+
+
+def _settings_scene(app):
+    import settings
+    scr = settings.SettingsScene(app, on_start=lambda: None, on_quit=lambda: None,
+                                 on_theme_change=lambda: None)
+    app.show(scr, transition=False)
+    return scr
+
+
 # ===========================================================================
 # Game module: _flip_in_progress lifecycle
 # ===========================================================================
@@ -39,7 +54,7 @@ import resources as r
 # ===========================================================================
 
 class TestParseValues(unittest.TestCase):
-    """Test the values-string parser used by SettingsScreen."""
+    """Test the values-string parser used by SettingsScene."""
 
     def _parse(self, raw):
         """Replicate _parse_values logic for direct testing."""
@@ -94,13 +109,13 @@ class TestSettingsTabStructure(unittest.TestCase):
         the window is mapped. Now uses _tab_geom dict."""
         import settings
         import inspect
-        src = inspect.getsource(settings.SettingsScreen)
+        src = inspect.getsource(settings.SettingsScene)
         self.assertIn("_tab_geom", src)
 
     def test_tab_navigation_uses_stored_geometry(self):
         import settings
         import inspect
-        src = inspect.getsource(settings.SettingsScreen._switch_tab)
+        src = inspect.getsource(settings.SettingsScene._switch_tab)
         # Underline placement must use stored _tab_geom dict (not live winfo_x)
         self.assertIn("_tab_geom[tab_name]", src)
         self.assertIn("self.tab_underline.place", src)
@@ -111,52 +126,50 @@ class TestSettingsTabStructure(unittest.TestCase):
         self.assertNotIn("winfo_x()", code_only)
 
     def test_settings_screen_constructable(self):
-        """Smoke test: SettingsScreen __init__ runs without error."""
+        """Smoke test: SettingsScene baut sich ohne Fehler auf."""
         import tkinter as tk
         import settings
-        root = tk.Tk()
-        root.withdraw()
+        app = _settings_app()
         try:
-            scr = settings.SettingsScreen(root)
+            scr = _settings_scene(app)
             # Verify basic structure exists
             self.assertIn("teams", scr.tab_frames)
             self.assertIn("fragenset", scr.tab_frames)
+            self.assertIn("design", scr.tab_frames)
             self.assertIn("start", scr.tab_frames)
-            self.assertEqual(len(scr.tab_buttons), 3)
+            self.assertEqual(len(scr.tab_buttons), 4)
         finally:
             try:
-                root.destroy()
+                app.quit()
             except Exception:
                 pass
 
     def test_initial_tab_is_teams(self):
         import tkinter as tk
         import settings
-        root = tk.Tk()
-        root.withdraw()
+        app = _settings_app()
         try:
-            scr = settings.SettingsScreen(root)
+            scr = _settings_scene(app)
             self.assertEqual(scr.current_tab, "teams")
         finally:
             try:
-                root.destroy()
+                app.quit()
             except Exception:
                 pass
 
     def test_switch_tab_changes_current(self):
         import tkinter as tk
         import settings
-        root = tk.Tk()
-        root.withdraw()
+        app = _settings_app()
         try:
-            scr = settings.SettingsScreen(root)
+            scr = _settings_scene(app)
             scr._switch_tab("fragenset")
             self.assertEqual(scr.current_tab, "fragenset")
             scr._switch_tab("start")
             self.assertEqual(scr.current_tab, "start")
         finally:
             try:
-                root.destroy()
+                app.quit()
             except Exception:
                 pass
 
@@ -372,21 +385,20 @@ class TestMainFlowBranching(unittest.TestCase):
         import main
         self.assertTrue(hasattr(main, "main"))
 
-    def test_main_checks_quit_app(self):
-        """main() must call sys.exit(0) when startscreen.quit_app is True."""
+    def test_main_quit_ends_app(self):
+        """Escape im Startscreen/Settings beendet die App."""
         import inspect
         import main
         src = inspect.getsource(main.main)
-        self.assertIn('"quit"', src)
-        self.assertIn("sys.exit", src)
+        self.assertIn("on_quit=app.quit", src)
 
     def test_main_branches_on_show_settings(self):
-        """main() must conditionally call settings.run() based on flag."""
+        """S im Startscreen öffnet die Settings-Szene."""
         import inspect
         import main
         src = inspect.getsource(main.main)
-        self.assertIn('"settings"', src)
-        self.assertIn("settings.run()", src)
+        self.assertIn("on_settings=show_settings", src)
+        self.assertIn("settings.SettingsScene", src)
         self.assertIn("load_question_set", src)
 
     def test_main_calls_reset_game_state(self):
@@ -458,7 +470,7 @@ class TestKeyboardKeyMapping(unittest.TestCase):
 
 
 # ===========================================================================
-# Settings: SettingsScreen state synchronization on tab switch
+# Settings: SettingsScene state synchronization on tab switch
 # ===========================================================================
 
 class TestSettingsTabSync(unittest.TestCase):
@@ -467,30 +479,30 @@ class TestSettingsTabSync(unittest.TestCase):
     def test_switch_from_teams_reads_team_ui(self):
         import inspect
         import settings
-        src = inspect.getsource(settings.SettingsScreen._switch_tab)
+        src = inspect.getsource(settings.SettingsScene._switch_tab)
         self.assertIn("_read_teams_from_ui", src)
 
     def test_switch_from_fragenset_saves_questions(self):
         import inspect
         import settings
-        src = inspect.getsource(settings.SettingsScreen._switch_tab)
+        src = inspect.getsource(settings.SettingsScene._switch_tab)
         self.assertIn("_save_current_questions", src)
 
     def test_switch_to_start_refreshes_summary(self):
         import inspect
         import settings
-        src = inspect.getsource(settings.SettingsScreen._switch_tab)
+        src = inspect.getsource(settings.SettingsScene._switch_tab)
         self.assertIn("_refresh_start_summary", src)
 
-    def test_quit_app_uses_sys_exit(self):
+    def test_quit_app_calls_on_quit(self):
         import inspect
         import settings
-        src = inspect.getsource(settings.SettingsScreen._quit_app)
-        self.assertIn("sys.exit", src)
+        src = inspect.getsource(settings.SettingsScene._quit_app)
+        self.assertIn("self.on_quit()", src)
 
 
 # ===========================================================================
-# Settings: question set loading edge cases via SettingsScreen
+# Settings: question set loading edge cases via SettingsScene
 # ===========================================================================
 
 class TestSettingsLoadingBehavior(unittest.TestCase):
@@ -510,16 +522,15 @@ class TestSettingsLoadingBehavior(unittest.TestCase):
         # Ensure default exists
         r.ensure_default_questionset()
 
-        root = tk.Tk()
-        root.withdraw()
+        app = _settings_app()
         try:
-            scr = settings.SettingsScreen(root)
+            scr = _settings_scene(app)
             # editor_data should be populated
             self.assertIsNotNone(scr.editor_data)
             self.assertEqual(scr.editor_filename, "ergo_default.json")
         finally:
             try:
-                root.destroy()
+                app.quit()
             except Exception:
                 pass
 
@@ -529,10 +540,9 @@ class TestSettingsLoadingBehavior(unittest.TestCase):
         r.ensure_default_questionset()
         original_teams = r.teams[:]
 
-        root = tk.Tk()
-        root.withdraw()
+        app = _settings_app()
         try:
-            scr = settings.SettingsScreen(root)
+            scr = _settings_scene(app)
             initial_count = len(r.teams)
             scr._add_team()
             self.assertEqual(len(r.teams), initial_count + 1)
@@ -541,7 +551,7 @@ class TestSettingsLoadingBehavior(unittest.TestCase):
         finally:
             r.teams = original_teams
             try:
-                root.destroy()
+                app.quit()
             except Exception:
                 pass
 
@@ -551,10 +561,9 @@ class TestSettingsLoadingBehavior(unittest.TestCase):
         r.ensure_default_questionset()
         original_teams = r.teams[:]
 
-        root = tk.Tk()
-        root.withdraw()
+        app = _settings_app()
         try:
-            scr = settings.SettingsScreen(root)
+            scr = _settings_scene(app)
             # Force to MAX_TEAMS (10) teams
             r.teams = [{"name": f"T{i}", "color": r.TEAM_PALETTE[i]}
                        for i in range(r.MAX_TEAMS)]
@@ -567,7 +576,7 @@ class TestSettingsLoadingBehavior(unittest.TestCase):
         finally:
             r.teams = original_teams
             try:
-                root.destroy()
+                app.quit()
             except Exception:
                 pass
 
@@ -577,10 +586,9 @@ class TestSettingsLoadingBehavior(unittest.TestCase):
         r.ensure_default_questionset()
         original_teams = r.teams[:]
 
-        root = tk.Tk()
-        root.withdraw()
+        app = _settings_app()
         try:
-            scr = settings.SettingsScreen(root)
+            scr = _settings_scene(app)
             r.teams = [{"name": "A", "color": "red"},
                        {"name": "B", "color": "blue"}]
             scr._rebuild_team_rows()
@@ -589,7 +597,7 @@ class TestSettingsLoadingBehavior(unittest.TestCase):
         finally:
             r.teams = original_teams
             try:
-                root.destroy()
+                app.quit()
             except Exception:
                 pass
 
