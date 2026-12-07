@@ -167,3 +167,63 @@ def test_transition_swaps_after_shutter():
     assert app.scene is second and entered == [first, second]
     assert not app.canvas.find_withtag("shutter")
     app.quit()
+
+
+# ---------------------------------------------------------------------------
+# Task 5: Zustandsmaschine Frage/Antwort
+# ---------------------------------------------------------------------------
+
+import card_state as cs
+
+
+def test_space_stops_audio_and_keeps_question():
+    s = cs.CardState(has_answer=False)
+    assert s.handle_key(" ", "space", 4).action == cs.STOP_AUDIO
+    assert s.state == "question"
+
+
+def test_award_without_answer_closes_and_ignores_rest():
+    s = cs.CardState(has_answer=False)
+    assert s.handle_key("2", "2", 4) == cs.Result(cs.AWARD, 1, False)
+    assert s.state == "closed" and s.handle_key("1", "1", 4).action == cs.IGNORE
+
+
+def test_award_with_answer_shows_answer_then_closes():
+    s = cs.CardState(has_answer=True)
+    assert s.handle_key("1", "1", 4) == cs.Result(cs.AWARD, 0, True)
+    assert s.state == "answer_post_score"
+    assert s.handle_key("x", "x", 4).action == cs.CLOSE
+
+
+def test_a_without_answer_is_ignored():
+    s = cs.CardState(has_answer=False)
+    assert s.handle_key("a", "a", 4).action == cs.IGNORE
+
+
+def test_manual_answer_then_award_then_close():
+    s = cs.CardState(has_answer=True)
+    assert s.handle_key("a", "a", 4).action == cs.SHOW_ANSWER
+    assert s.handle_key("x", "x", 4).action == cs.BACK_TO_QUESTION
+    s.handle_key("a", "a", 4)
+    assert s.handle_key("5", "5", 4).action == cs.NOBODY       # 4 Teams → 5 = Niemand
+    assert s.handle_key("q", "q", 4).action == cs.CLOSE
+    assert s.handle_key("q", "q", 4).action == cs.IGNORE
+
+
+def test_manual_answer_award_stays_on_answer():
+    s = cs.CardState(has_answer=True)
+    s.handle_key("A", "A", 4)
+    assert s.handle_key("3", "3", 4) == cs.Result(cs.AWARD, 2, False)
+    assert s.state == "answer_post_score"
+
+
+def test_nobody_without_answer_closes():
+    s = cs.CardState(has_answer=False)
+    assert s.handle_key("5", "5", 4) == cs.Result(cs.NOBODY, None, False)
+    assert s.state == "closed"
+
+
+def test_ten_teams_keys():
+    s = cs.CardState(has_answer=False)
+    assert s.handle_key("0", "0", 10) == cs.Result(cs.AWARD, 9, False)
+    assert cs.CardState(False).handle_key("ß", "ssharp", 10).action == cs.NOBODY
