@@ -457,7 +457,7 @@ class TestMainFlowBranching(unittest.TestCase):
         i_ensure = src.find("ensure_default_questionset")
         i_reset = src.find("reset_game_state")
         i_game = src.find("game.BoardScene")
-        i_scores = src.find("scores.run()")
+        i_scores = src.find("scores.ScoresScene")
         self.assertLess(i_ensure, i_start)
         self.assertLess(i_start, i_reset)
         self.assertLess(i_reset, i_game)
@@ -507,52 +507,6 @@ class TestKeyboardKeyMapping(unittest.TestCase):
             self.assertIsNone(r.key_to_team_index("", n))
             self.assertFalse(r.is_nobody_key("a", "a", n))
             self.assertFalse(r.is_nobody_key(" ", "space", n))
-
-
-# ===========================================================================
-# Scores — animation step calculation
-# ===========================================================================
-
-class TestScoresAnimationCalculation(unittest.TestCase):
-    """Test the bar height calculation logic in scores.py."""
-
-    def test_full_score_is_100_percent(self):
-        import math
-        team_points = 600
-        # 3 cats × 2 vals = 600 max
-        allpoints = 600
-        pct = math.ceil(100 * (team_points / allpoints))
-        self.assertEqual(pct, 100)
-
-    def test_zero_score_is_zero_percent(self):
-        import math
-        pct = math.ceil(100 * (0 / 600))
-        self.assertEqual(pct, 0)
-
-    def test_half_score_is_50_percent(self):
-        import math
-        pct = math.ceil(100 * (300 / 600))
-        self.assertEqual(pct, 50)
-
-    def test_winner_logic_no_teams(self):
-        team_points = []
-        max_points = max(team_points) if team_points else 0
-        self.assertEqual(max_points, 0)
-
-    def test_winner_logic_with_zero_max(self):
-        team_points = [0, 0, 0]
-        max_points = max(team_points)
-        # No winners when max is 0
-        winners = [i for i, p in enumerate(team_points)
-                   if p == max_points and max_points > 0]
-        self.assertEqual(winners, [])
-
-    def test_three_way_tie(self):
-        team_points = [400, 400, 400]
-        max_points = max(team_points)
-        winners = [i for i, p in enumerate(team_points)
-                   if p == max_points and max_points > 0]
-        self.assertEqual(winners, [0, 1, 2])
 
 
 # ===========================================================================

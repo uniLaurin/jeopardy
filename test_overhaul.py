@@ -316,3 +316,50 @@ def test_last_question_calls_on_done():
     app.anim.advance(10)
     assert done == [1]
     app.quit()
+
+
+# ---------------------------------------------------------------------------
+# Task 7: Finale
+# ---------------------------------------------------------------------------
+
+def test_scores_layout_keeps_crown_below_title_and_fits_width():
+    import scores
+    w, h = 1920, 1080
+    above = 0.032 * w * 1.2 + 0.004 * w + 0.03 * w * 1.2 + 0.008 * w
+    for n in (2, 4, 6, 10):
+        L = scores.scores_layout(w, h, [100 * i for i in range(1, n + 1)])
+        top_of_highest = L.base_y - max(b[2] for b in L.bars)
+        assert top_of_highest - above >= 0.14 * h
+        assert L.bars[0][0] >= 0 and L.bars[-1][0] + L.bars[-1][1] <= w
+        assert len(L.bars) == n
+
+
+def test_scores_winners_tie_and_all_zero():
+    import scores
+    assert scores.scores_layout(1280, 800, [5, 9, 9]).winners == [1, 2]
+    assert scores.scores_layout(1280, 800, [0, 0]).winners == []
+
+
+def test_scores_scene_enter_finishes_on_enter_key():
+    import scores, scene
+    r.teams = [{"name": "A", "color": "#ff0000"}, {"name": "B", "color": "#00ff00"}]
+    r.team_points = [300, 100]
+    done = []
+    app = scene.App(fullscreen=False, size=(1280, 800))
+    app.root.withdraw()
+    s = scores.ScoresScene(app, on_done=lambda: done.append(1))
+    app.show(s, transition=False)
+    app.anim.advance(6)
+    s.on_key(type("E", (), {"char": "\r", "keysym": "Return"})())
+    assert done == [1]
+    app.quit()
+
+
+def test_blend_accepts_tk_color_names():
+    root = tk.Tk()
+    root.withdraw()
+    rr, gg, bb = (v // 257 for v in root.winfo_rgb("green"))
+    assert anim.blend("#000000", "green", 1.0) == "#{:02x}{:02x}{:02x}".format(rr, gg, bb)
+    assert anim.blend("purple", "#ffffff", 0.0).startswith("#")
+    assert anim.blend("#fff", "#000", 0.0) == "#ffffff"
+    root.destroy()

@@ -50,9 +50,22 @@ def lerp(a, b, t):
     return a + (b - a) * t
 
 
-def _hex_to_rgb(h):
-    h = h.lstrip("#")
-    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+_NAME_CACHE = {}
+
+
+def _hex_to_rgb(color):
+    """'#rrggbb', '#rgb' oder ein Tk-Farbname (z. B. 'green') → (r, g, b)."""
+    if color.startswith("#"):
+        h = color[1:]
+        if len(h) == 3:
+            h = "".join(ch * 2 for ch in h)
+        return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    if color not in _NAME_CACHE:
+        root = tk._default_root
+        if root is None:
+            raise ValueError(f"Farbname {color!r} braucht ein Tk-Fenster")
+        _NAME_CACHE[color] = tuple(v // 257 for v in root.winfo_rgb(color))
+    return _NAME_CACHE[color]
 
 
 def blend(c1, c2, t):

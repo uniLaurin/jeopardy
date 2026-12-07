@@ -1,192 +1,185 @@
 """
-Scores-Screen — animiertes Balkendiagramm mit den Endpunktzahlen.
+Finale als Szene: Balken wachsen gleichzeitig, Punkte zählen mit, danach
+Krone + Aufpulsen + Konfetti für den Gewinner (kein Gold-Rahmen).
 
-Zeigt für jedes Team einen goldenen Balken, dessen Höhe zu den erreichten
-Punkten proportional ist (in Prozent der maximal möglichen Punkte).
-Der Gewinner (höchste Punktzahl) bekommt einen dickeren Gold-Border und
-ein "GEWINNER!" Label über seinem Balken.
-
-Animation: Die Balken wachsen von 6px Starthöhe schrittweise auf ihre
-finale Höhe. Mit jedem Animationsschritt bewegt sich auch das darüber
-liegende Winner-Label und der Schatten mit.
+Die maximale Balkenhöhe wird aus dem freien Platz berechnet (Basislinie minus
+Titel minus Platz für Krone und Punktzahl) — nichts ragt in die Überschrift.
 """
 
-import tkinter as tk
+import random
+import tkinter.font
+from dataclasses import dataclass
+
+import anim
 import resources as r
-import math
+import studio_draw as sd
+from game import _truncate
+from scene import Scene
 
-# Lokale Aliase — werden in run() aus r.* neu gebunden (Theme-Support)
-BLUE = r.BLUE
-GOLD = r.GOLD
-
-
-def _rebind_colors():
-    global BLUE, GOLD
-    BLUE = r.BLUE
-    GOLD = r.GOLD
-
-
-class BLabel(tk.Label):
-    """Ein einzelner Punktebalken für ein Team im Scores-Diagramm.
-
-    Enthält selbst den Balken, einen Schatten dahinter, Team-Namen, Punktzahl
-    und (beim Gewinner) ein 'GEWINNER!' Label darüber.
-    """
-
-    def __init__(self, master, team_name, team_color, points, is_winner,
-                 p_width, p_height, p_y, p_x, compact=False, **kwargs):
-        self.y = p_y          # Y-Position (wird während Animation aktualisiert)
-        self.x = p_x          # X-Position (statisch)
-        self.is_winner = is_winner
-        super().__init__(master, **kwargs)
-        self.place(width=p_width, height=p_height, x=self.x, y=self.y)
-
-        # --- Gewinner-Spezial-Styling ---
-        if is_winner:
-            # Prominenter Gold-Rahmen (6px statt Standard)
-            self.config(highlightbackground=GOLD, highlightthickness=6)
-
-            # "GEWINNER!" Label über dem Balken
-            self.winner_label = tk.Label(
-                master, text="GEWINNER!",
-                font=(r.FONT, 14, "bold"),
-                fg=GOLD, bg=BLUE
-            )
-            self.winner_label.place(x=self.x + p_width // 2, y=self.y - 30, anchor="s")
-
-        # --- Schatten hinter dem Balken für 3D-Tiefe ---
-        self.shadow = tk.Label(master, text="", background=r.SHADOW)
-        self.shadow.place(width=p_width + 6, height=p_height + 6,
-                          x=self.x + 3, y=self.y + 3)
-        self.shadow.lower()  # Hinter den Balken schieben
-
-        # --- Team-Name unter dem Balken (in Teamfarbe) ---
-        # Gewinner etwas größer; bei vielen Teams (compact) insgesamt kleiner
-        if compact:
-            name_font_size = 16 if is_winner else 13
-        else:
-            name_font_size = 22 if is_winner else 18
-        self.name_label = tk.Label(
-            master, text=team_name,
-            font=(r.FONT, name_font_size, "bold"),
-            fg=team_color,
-            bg=BLUE
-        )
-        self.name_label.place(x=self.x + p_width // 2,
-                              y=self.y + p_height + 12, anchor="n")
-
-        # --- Punktzahl in Weiß unter dem Team-Namen ---
-        self.points_label = tk.Label(
-            master, text=f"{points} Punkte",
-            font=(r.FONT, 13 if compact else 16, "bold"),
-            fg="white", bg=BLUE
-        )
-        self.points_label.place(x=self.x + p_width // 2,
-                                y=self.y + p_height + 42, anchor="n")
-
-    def animation(self, n):
-        """Lässt den Balken schrittweise nach oben wachsen.
-
-        n: Anzahl der Animationsschritte (proportional zu den Punkten)
-           Jeder Schritt: +3px Höhe, -3px Y-Position, alle 40ms.
-
-        Winner-Label und Schatten werden synchron mitgezogen.
-        """
-        def go(n):
-            y = self.y
-            self.y = self.y - 3
-            if n > 0:
-                self.place(height=self.winfo_height() + 3, y=y - 3)
-                # Winner-Label mit nach oben ziehen
-                if self.is_winner and hasattr(self, 'winner_label'):
-                    self.winner_label.place(y=y - 33)
-                # Schatten wächst mit
-                self.shadow.place(height=self.winfo_height() + 9, y=y)
-                self.master.after(40, lambda: go(n - 1))
-
-        go(n * 2)  # *2 damit die Animation etwas länger/dramatischer wirkt
+GROW_START_MS = 300
+GROW_MS = 2500
+NAME_FADE_MS = 400
+WIN_AT_MS = 3000
+CROWN_MS = 600
+PULSE_MS = 700
+FOOTER_AT_MS = 4200
+CONFETTI = 70
 
 
-def run():
-    """Entry-Point für das Scores-Modul. Wird von main.py aufgerufen."""
-    _rebind_colors()
-    root = tk.Tk()
-    root.title("Jeopardy! - Scores")
-    root.attributes("-fullscreen", True)
-    root.configure(bg=BLUE)
-
-    screen_w = root.winfo_screenwidth()
-    screen_h = root.winfo_screenheight()
-
-    # --- Titel: "ERGEBNISSE" ---
-    tk.Label(
-        root, text="ERGEBNISSE",
-        font=(r.FONT, r.FONT_TITLE, "bold"),
-        fg=GOLD, bg=BLUE
-    ).place(x=screen_w // 2, y=30, anchor="n")
-
-    # Goldene Dekorationslinie unter dem Titel
-    canvas = tk.Canvas(root, bg=BLUE, highlightthickness=0, height=4)
-    canvas.place(x=screen_w // 2 - 200, y=95, width=400, height=4)
-    canvas.create_line(0, 2, 400, 2, fill=GOLD, width=3)
-
-    # --- Layout-Berechnung für die Balken ---
-    num_teams = len(r.teams)
-    compact = num_teams > 6
-    bar_gap = 20 if compact else 50  # Abstand zwischen Balken
-    # Breite inkl. Abständen berechnen, damit nichts über den Rand ragt
-    block_width = min(
-        200,
-        (screen_w - 100 - (num_teams - 1) * bar_gap) // max(num_teams, 1)
-    )
-    block_height = 6  # Starthöhe der Balken (wachsen dann durch Animation)
-    allpoints = sum(r.values) * len(r.categories)  # Max. erreichbare Punkte
-
-    # Balken horizontal zentrieren
-    total_width = block_width * num_teams + (num_teams - 1) * bar_gap
-    start_x = (screen_w - total_width) / 2
-    base_y = (screen_h / 2) + 180  # Basislinie aller Balken
-
-    # Gewinner ermitteln (kann mehrere bei Gleichstand geben)
-    max_points = max(r.team_points) if r.team_points else 0
-
-    # --- Balken erstellen ---
-    labels = []
-    for i, team in enumerate(r.teams):
-        # Nur "echter" Gewinner wenn max_points > 0 (verhindert dass bei 0:0:0 alle gewinnen)
-        is_winner = r.team_points[i] == max_points and max_points > 0
-        lbl = BLabel(
-            root, team["name"], team["color"], r.team_points[i], is_winner,
-            p_width=block_width, p_height=block_height,
-            p_x=start_x + (block_width + bar_gap) * i, p_y=base_y - block_height,
-            compact=compact,
-            background=GOLD, borderwidth=2, relief="solid",
-            highlightbackground=GOLD, highlightthickness=2,
-            font=(r.FONT, 20, "bold")
-        )
-        labels.append(lbl)
-
-    # --- Animation starten ---
-    for i, lbl in enumerate(labels):
-        if allpoints > 0:
-            # Prozentualer Anteil der erreichten Punkte → Anzahl der Animationsschritte
-            points_pct = math.ceil(100 * (r.team_points[i] / allpoints))
-        else:
-            points_pct = 0
-        lbl.animation(points_pct)
-
-    # --- Footer-Hinweis ---
-    tk.Label(
-        root, text="ENTER zum Beenden",
-        font=(r.FONT, 14), fg=r.LABEL_GRAY, bg=BLUE
-    ).place(x=screen_w // 2, y=screen_h - 50, anchor="n")
-
-    # Enter oder Escape beendet den Scores-Screen (und damit das Spiel)
-    root.bind("<Return>", lambda event: root.destroy())
-    root.bind("<Escape>", lambda event: root.destroy())
-
-    root.mainloop()
+@dataclass
+class ScoresLayout:
+    base_y: float
+    max_bar_h: float
+    bars: list      # [(x, width, target_h)]
+    winners: list   # Indizes der Gewinner (leer, wenn alle 0 Punkte)
 
 
-if __name__ == '__main__':
-    run()
+def _crown_h(w):
+    return 0.032 * w * 1.2 + 0.004 * w
+
+
+def _pts_h(w):
+    return 0.03 * w * 1.2 + 0.008 * w
+
+
+def scores_layout(w, h, points):
+    n = max(1, len(points))
+    base_y = 0.78 * h
+    title_bottom = 0.14 * h + 0.0035 * w
+    max_bar_h = base_y - title_bottom - 0.02 * w - (_crown_h(w) + _pts_h(w))
+    gap = 0.06 * w if n <= 6 else 0.02 * w
+    bar_w = min(0.14 * w, (0.84 * w - (n - 1) * gap) / n)
+    total = n * bar_w + (n - 1) * gap
+    x0 = (w - total) / 2
+    top = max(points) if points else 0
+    bars = [(x0 + i * (bar_w + gap), bar_w, max_bar_h * p / max(1, top))
+            for i, p in enumerate(points)]
+    winners = [i for i, p in enumerate(points) if p == top and top > 0]
+    return ScoresLayout(base_y, max_bar_h, bars, winners)
+
+
+class ScoresScene(Scene):
+    def __init__(self, app, on_done):
+        super().__init__(app)
+        self.on_done = on_done
+        self._done = False
+
+    def enter(self):
+        c, W, H = self.app.canvas, self.app.w, self.app.h
+        sd.radial_background(c, W, H, self.tag)
+        sd.shadow_text(c, W / 2, 0.04 * H, "ERGEBNISSE", (r.FONT, int(0.046 * W), "bold"),
+                       r.ACCENT, self.tag, offset=3, anchor="n")
+        c.create_line(0.38 * W, 0.14 * H, 0.62 * W, 0.14 * H, fill=r.ACCENT,
+                      width=max(2, int(0.0035 * W)), tags=(self.tag,))
+        self.L = scores_layout(W, H, list(r.team_points))
+        c.create_line(0.08 * W, self.L.base_y, 0.92 * W, self.L.base_y, fill=r.CAT_BG,
+                      width=3, tags=(self.tag,))
+        n = len(r.teams)
+        compact = n > 6
+        name_size = int((0.013 if compact else 0.017) * W)
+        name_font = tkinter.font.Font(family=r.FONT, size=name_size, weight="bold")
+        self.bars = []
+        for i, team in enumerate(r.teams):
+            x, bw, target = self.L.bars[i]
+            name = _truncate(team["name"], name_font, bw + (0.02 * W if compact else 0.05 * W))
+            nid = c.create_text(x + bw / 2, self.L.base_y + 0.012 * W, text=name, anchor="n",
+                                font=(r.FONT, name_size, "bold"), fill=r.BG_MID,
+                                tags=(self.tag,))
+            self.bars.append({"i": i, "h": 0.0, "pts": 0, "scale": 1.0, "crown": None,
+                              "name": nid, "color": team["color"]})
+            self._draw_bar(self.bars[-1])
+            self.tween(NAME_FADE_MS,
+                       lambda p, nid=nid, col=team["color"]: c.itemconfig(
+                           nid, fill=anim.blend(r.BG_MID, col, p)),
+                       anim.linear, delay_ms=GROW_START_MS)
+
+        def grow(p):
+            for b in self.bars:
+                b["h"] = self.L.bars[b["i"]][2] * p
+                b["pts"] = round(r.team_points[b["i"]] * p)
+                self._draw_bar(b)
+
+        self.tween(GROW_MS, grow, anim.ease_out_cubic, delay_ms=GROW_START_MS)
+        self.later(WIN_AT_MS, self._celebrate)
+        self.later(FOOTER_AT_MS, self._footer)
+
+    def _draw_bar(self, b):
+        c, W = self.app.canvas, self.app.w
+        btag = f"{self.tag}-bar{b['i']}"
+        c.delete(btag)
+        tags = (self.tag, btag)
+        x, bw, _ = self.L.bars[b["i"]]
+        w2 = bw * b["scale"]
+        x2 = x + (bw - w2) / 2
+        top = self.L.base_y - b["h"]
+        if b["h"] > 1:
+            sd.draw_tile(c, x2, top, w2, b["h"], btag)
+            c.create_rectangle(x2, top, x2 + w2, top + min(b["h"], 0.008 * W),
+                               fill=b["color"], outline="", tags=tags)
+            for item in c.find_withtag(btag):
+                c.addtag_withtag(self.tag, item)
+        sd.shadow_text(c, x + bw / 2, top - 0.008 * W, str(b["pts"]),
+                       (r.FONT, int(0.03 * W), "bold"), r.ACCENT, btag, anchor="s")
+        if b["crown"] is not None:
+            p = b["crown"]
+            size = max(6, int(0.032 * W * (0.4 + 0.6 * min(1.0, p))))
+            y = top - _pts_h(W) - (1 - p) * 0.03 * W
+            c.create_text(x + bw / 2, y, text="♛", anchor="s", font=(r.FONT, size),
+                          fill=r.ACCENT, tags=tags)
+        for item in c.find_withtag(btag):
+            c.addtag_withtag(self.tag, item)
+
+    def _celebrate(self):
+        winners = [self.bars[i] for i in self.L.winners]
+        if not winners:
+            return
+
+        def crown(p):
+            for b in winners:
+                b["crown"] = p
+                self._draw_bar(b)
+
+        def pulse(p):
+            for b in winners:
+                b["scale"] = 1 + 0.06 * (1 - abs(2 * p - 1))
+                self._draw_bar(b)
+
+        self.tween(CROWN_MS, crown, anim.ease_out_back)
+        self.tween(PULSE_MS, pulse, anim.ease_in_out_cubic)
+        self._confetti()
+
+    def _confetti(self):
+        c, W, H = self.app.canvas, self.app.w, self.app.h
+        colors = [r.ACCENT, "#ffffff"] + [t["color"] for t in r.teams]
+        rng = random.Random()
+        for k in range(CONFETTI):
+            x0 = rng.random() * W
+            cw, ch = 0.006 * W, 0.011 * W
+            if rng.random() < 0.5:
+                cw, ch = ch, cw
+            rid = c.create_rectangle(x0, -ch, x0 + cw, 0, fill=colors[k % len(colors)],
+                                     outline="", tags=(self.tag,))
+            drift = (rng.random() - 0.5) * 0.12 * W
+
+            def fall(p, rid=rid, x0=x0, cw=cw, ch=ch, drift=drift):
+                x = x0 + drift * p
+                y = -ch + (H + 2 * ch) * p
+                c.coords(rid, x, y, x + cw, y + ch)
+
+            self.tween(1800 + rng.random() * 1600, fall,
+                       lambda t: 0.3 * t + 0.7 * t * t,
+                       on_done=lambda rid=rid: c.delete(rid),
+                       delay_ms=rng.random() * 600)
+
+    def _footer(self):
+        c, W, H = self.app.canvas, self.app.w, self.app.h
+        fid = c.create_text(W / 2, H - 0.03 * H, text="ENTER ZUM BEENDEN",
+                            font=(r.FONT, int(0.012 * W)), fill=r.BG_MID, anchor="s",
+                            tags=(self.tag,))
+        self.tween(600, lambda p: c.itemconfig(fid, fill=anim.blend(r.BG_MID, r.HINT_GRAY, p)),
+                   anim.linear)
+
+    def on_key(self, event):
+        if event.keysym in ("Return", "KP_Enter", "Escape") and not self._done:
+            self._done = True
+            self.on_done()

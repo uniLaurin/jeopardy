@@ -49,8 +49,11 @@ def main():
     # 4. Intro → Board → Ergebnisse
     intro.run()
     app = scene.App()
-    app.run(game.BoardScene(app, on_done=app.quit))
-    scores.run()
+
+    def show_scores():
+        app.show(scores.ScoresScene(app, on_done=app.quit))
+
+    app.run(game.BoardScene(app, on_done=show_scores))
 
 
 if __name__ == "__main__":
