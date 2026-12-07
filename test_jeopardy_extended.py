@@ -551,8 +551,8 @@ class TestMainFlowBranching(unittest.TestCase):
         self.assertIn("reset_game_state", src)
 
     def test_main_call_order(self):
-        """Verify call order: startscreen → ensure_default → (settings|load) →
-        reset → game → scores."""
+        """Verify call order: ensure_default (Set vor dem Startscreen laden) →
+        startscreen → reset → game → scores."""
         import inspect
         import main
         src = inspect.getsource(main.main)
@@ -561,8 +561,8 @@ class TestMainFlowBranching(unittest.TestCase):
         i_reset = src.find("reset_game_state")
         i_game = src.find("game.run()")
         i_scores = src.find("scores.run()")
-        self.assertLess(i_start, i_ensure)
-        self.assertLess(i_ensure, i_reset)
+        self.assertLess(i_ensure, i_start)
+        self.assertLess(i_start, i_reset)
         self.assertLess(i_reset, i_game)
         self.assertLess(i_game, i_scores)
 
