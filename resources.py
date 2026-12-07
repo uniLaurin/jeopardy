@@ -121,6 +121,68 @@ THEMES = {
     },
 }
 
+# --- Studio-Look: zusätzliche Farb-Slots pro Theme ---------------------------
+# BG_CENTER/BG_MID/BG_EDGE: radialer Hintergrund (Mitte → Rand)
+# TILE_TOP/TILE_BOTTOM/TILE_EDGE: plastische Kachel (Verlauf + Kante/Schatten)
+# ACCENT: Akzentfarbe (Werte, Linien) · CAT_BG: Kategorie-Köpfe · DIM: beantwortet/Panels
+STUDIO_SLOTS = ("BG_CENTER", "BG_MID", "BG_EDGE", "TILE_TOP", "TILE_BOTTOM",
+                "TILE_EDGE", "ACCENT", "CAT_BG", "DIM")
+LEGACY_SLOTS = ("BLUE", "GOLD", "DARK_BLUE", "CARD_BG", "BORDER_BLUE", "SHADOW",
+                "HOVER_GOLD", "ACTIVE_GOLD", "LABEL_GRAY", "HINT_GRAY")
+
+_STUDIO_COLORS = {
+    #               BG_CENTER  BG_MID     BG_EDGE    TILE_TOP   TILE_BOTTOM TILE_EDGE ACCENT     CAT_BG     DIM
+    "classic":       ("#1a22d8", "#060CE9", "#03066b", "#0a12f5", "#0508b0", "#020450", "#DBAB51", "#0a10b8", "#03055a"),
+    "modern_dark":   ("#1a1a44", "#0A0A1A", "#040410", "#1c1c52", "#111136", "#05050f", "#00D4FF", "#121238", "#0b0b20"),
+    "minimal_clean": ("#2c2c4a", "#1A1A2E", "#0e0e1a", "#2e2e4c", "#202036", "#0c0c16", "#FFAA00", "#22223A", "#151524"),
+    "emerald":       ("#1d3b2c", "#0D1B14", "#050c08", "#1f4234", "#142b22", "#050a07", "#10B981", "#18322A", "#0b1711"),
+    "bordeaux":      ("#8a1c33", "#5a0f1e", "#24050c", "#9a2238", "#64101f", "#2a050c", "#E3B860", "#6e1426", "#33070f"),
+    "royal":         ("#5a32d0", "#33178a", "#12063a", "#5f34dc", "#3a1a9e", "#14063f", "#F2C14E", "#3f1fa0", "#1d0b52"),
+    "ocean":         ("#0e86a6", "#065a70", "#021c26", "#0d8aa8", "#076078", "#02232e", "#FFD166", "#086a84", "#03303d"),
+    "silver":        ("#34445e", "#1b2433", "#080b11", "#3a4a66", "#243044", "#0a0d14", "#DDE3EC", "#2a374e", "#121823"),
+    "arcade":        ("#3a0a7a", "#1a0440", "#06000f", "#3c0d80", "#250656", "#0a0118", "#FF3EA5", "#2c0866", "#12022a"),
+    "sunset":        ("#3c2a70", "#22184a", "#0c0820", "#40307a", "#2a1f56", "#0e0924", "#FF7A59", "#312463", "#171032"),
+}
+
+_NEW_THEME_TEXT = {
+    "bordeaux": ("Bordeaux Gala", "Weinrot und Gold, edel für Abendveranstaltungen"),
+    "royal":    ("Royal Purple", "Königsviolett und Gold, festlich"),
+    "ocean":    ("Ocean Teal", "Petrol und Sonnengelb, frisch"),
+    "silver":   ("Midnight Silver", "Graphit und Silber, schlicht und modern"),
+    "arcade":   ("Neon Arcade", "Tiefviolett und Pink, Gaming-Look"),
+    "sunset":   ("Sunset Coral", "Nachtblau und Koralle, warm"),
+}
+
+THEME_ORDER = ["classic", "modern_dark", "minimal_clean", "emerald",
+               "bordeaux", "royal", "ocean", "silver", "arcade", "sunset"]
+
+
+def _derive_legacy_slots(studio):
+    """Alt-Slots (für Settings-Widgets) aus den Studio-Farben ableiten."""
+    from anim import blend
+    return {
+        "BLUE": studio["BG_MID"],
+        "GOLD": studio["ACCENT"],
+        "DARK_BLUE": studio["DIM"],
+        "CARD_BG": studio["TILE_BOTTOM"],
+        "BORDER_BLUE": studio["TILE_EDGE"],
+        "SHADOW": studio["BG_EDGE"],
+        "HOVER_GOLD": blend(studio["ACCENT"], "#ffffff", 0.3),
+        "ACTIVE_GOLD": blend(studio["ACCENT"], "#000000", 0.15),
+        "LABEL_GRAY": "#C8CCE0",
+        "HINT_GRAY": "#8A90B8",
+    }
+
+
+for _key, _vals in _STUDIO_COLORS.items():
+    _studio = dict(zip(STUDIO_SLOTS, _vals))
+    if _key not in THEMES:
+        _label, _desc = _NEW_THEME_TEXT[_key]
+        THEMES[_key] = {"label": _label, "description": _desc}
+        THEMES[_key].update(_derive_legacy_slots(_studio))
+    THEMES[_key].update(_studio)
+
+
 # Farb-Slots — werden bei Import mit Classic befüllt und bei apply_theme()
 # überschrieben. Alle GUI-Module lesen diese über `r.BLUE` etc.
 BLUE = THEMES["classic"]["BLUE"]
@@ -133,6 +195,15 @@ HOVER_GOLD = THEMES["classic"]["HOVER_GOLD"]
 ACTIVE_GOLD = THEMES["classic"]["ACTIVE_GOLD"]
 LABEL_GRAY = THEMES["classic"]["LABEL_GRAY"]
 HINT_GRAY = THEMES["classic"]["HINT_GRAY"]
+BG_CENTER = THEMES["classic"]["BG_CENTER"]
+BG_MID = THEMES["classic"]["BG_MID"]
+BG_EDGE = THEMES["classic"]["BG_EDGE"]
+TILE_TOP = THEMES["classic"]["TILE_TOP"]
+TILE_BOTTOM = THEMES["classic"]["TILE_BOTTOM"]
+TILE_EDGE = THEMES["classic"]["TILE_EDGE"]
+ACCENT = THEMES["classic"]["ACCENT"]
+CAT_BG = THEMES["classic"]["CAT_BG"]
+DIM = THEMES["classic"]["DIM"]
 ERROR_RED = "#FF6666"       # themeübergreifend konstant
 SUCCESS_GREEN = "#66FF66"   # themeübergreifend konstant
 
@@ -156,6 +227,9 @@ def apply_theme(name):
     ACTIVE_GOLD = t["ACTIVE_GOLD"]
     LABEL_GRAY = t["LABEL_GRAY"]
     HINT_GRAY = t["HINT_GRAY"]
+    # Studio-Slots generisch setzen
+    for slot in STUDIO_SLOTS:
+        globals()[slot] = t[slot]
     current_theme_name = name
 
 

@@ -75,3 +75,26 @@ def test_callback_tclerror_cancels_tween_silently():
     clk.t = 0.05
     a.tick()
     assert t.done
+
+
+# ---------------------------------------------------------------------------
+# Task 2: Themes
+# ---------------------------------------------------------------------------
+
+import resources as r
+
+
+def test_all_ten_themes_have_all_slots():
+    assert r.THEME_ORDER == ["classic", "modern_dark", "minimal_clean", "emerald",
+                             "bordeaux", "royal", "ocean", "silver", "arcade", "sunset"]
+    for key in r.THEME_ORDER:
+        t = r.THEMES[key]
+        for slot in r.STUDIO_SLOTS + r.LEGACY_SLOTS + ("label", "description"):
+            assert slot in t, (key, slot)
+
+
+def test_apply_theme_sets_studio_slots_and_keeps_legacy():
+    r.apply_theme("bordeaux")
+    assert r.ACCENT == "#E3B860" and r.GOLD == "#E3B860" and r.BG_MID == "#5a0f1e"
+    r.apply_theme("classic")
+    assert r.BLUE == "#060CE9" and r.TILE_TOP == "#0a12f5"
