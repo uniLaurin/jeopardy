@@ -557,7 +557,8 @@ def test_all_tabs_switch():
     app.quit()
 
 
-def test_theme_change_keeps_unsaved_team_names():
+def test_theme_change_keeps_unsaved_team_names(tmp_path, monkeypatch):
+    monkeypatch.setattr(r, "_theme_config_path", lambda: str(tmp_path / "theme.json"))
     themes = []
     app, s = _settings(on_theme=lambda: themes.append(r.current_theme_name))
     entry = s.team_rows[0][0]
@@ -569,7 +570,6 @@ def test_theme_change_keeps_unsaved_team_names():
     assert themes == ["royal"]
     app.quit()
     r.apply_theme("classic")
-    r.save_current_theme("classic")
 
 
 def test_settings_widgets_removed_on_exit():

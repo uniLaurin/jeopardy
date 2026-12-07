@@ -72,7 +72,8 @@ fi
 # ── Quelldateien prüfen ──────────────────────
 MISSING=0
 for f in "main.py" "startscreen.py" "settings.py" "game.py" "scores.py" \
-         "resources.py" "intro.py" "audio_player.py"; do
+         "resources.py" "intro.py" "audio_player.py" "anim.py" "scene.py" \
+         "studio_draw.py" "card_state.py" "studio_intro.py"; do
   if [ ! -f "$f" ]; then
     echo -e "${RED}FEHLER: Datei nicht gefunden → \"$f\"${NC}"
     MISSING=1

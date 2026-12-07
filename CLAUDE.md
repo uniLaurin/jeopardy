@@ -4,165 +4,130 @@
 
 Jeopardy-Quizspiel für Firmenevents (ursprünglich ERGO). Komplett in **reinem tkinter** gebaut (kein PyQt5, kein tkmacosx), damit es cross-platform auf Mac und Windows als Executable läuft. **Audio** läuft über `pygame.mixer` — optional, das Spiel funktioniert auch ohne.
 
+## 📍 Aktueller Stand — Session 2026-12-07: Overhaul „TV-Studio“ (Branch `overhaul`)
+
+> Branch `overhaul` (von `master`), nicht gemergt, nicht gepusht. Design: `docs/superpowers/specs/2026-12-07-overhaul-design.md`, Plan: `docs/superpowers/plans/2026-12-07-overhaul.md`, Mockups: `docs/superpowers/specs/2026-12-07-overhaul-mockups/`.
+
+**Gemacht (Tasks 1–12 des Plans):**
+- Alles läuft in **einem Fenster** (`scene.App`) mit Szenen statt einzelner `tk.Tk()`-Fenster pro Screen.
+- Zeitbasierte Animations-Engine `anim.py` (Tweens, Easing, `blend()` auch für Tk-Farbnamen).
+- Neuer Look „TV-Studio“: radialer Hintergrund, plastische Kacheln, Schattentext (`studio_draw.py`).
+- 10 Themes mit Studio-Slots, Mini-Vorschau im DESIGN-Tab.
+- Board neu (`game.py`): Flip ×1,7 langsamer (~2,4 s), Fragetext erst bei Vollbild, dann Timer-Audio; Punkte zählen hoch + Team-Abschnitt blinkt. Karten-Logik als reine State-Machine (`card_state.py`).
+- Neues Studio-Intro „LAURIN PRESENTS“ + N-Monogramm mit Pixel-Glitch (`studio_intro.py`), nahtlos in das neue Jeopardy-Intro „Show-Ansage“ (`intro.py`).
+- Finale (`scores.py`): alle Balken gleichzeitig, Krone + Pulse + Konfetti, **kein** Gold-Rahmen, Balkenhöhe so berechnet, dass Krone + Punkte nie in den Titel ragen.
+- Startscreen + Settings als Szenen (Settings: gleiche Bedienung, neuer Look).
+- Tests: `python3 -m pytest -q` → alles grün bis auf die 2 vorbestehenden Datenfehler (`test_categories_and_questions_match`, `test_each_category_has_enough_questions`). `test_settings_screen_constructable` ist jetzt grün. Automatischer End-to-End-Durchlauf (2 und 10 Teams, alle Themes, alle 35 Fragen) ohne Callback-Fehler.
+- `bash build.sh` baut `dist/Jeopardy.app` + `dist/Jeopardy-macOS-arm64.zip`; neue Module sind im Bundle.
+
+**⏭️ Offen:**
+- **Manueller Spieltest am echten Bildschirm** (Laurin): `JEOPARDY_FPS=1 python3 main.py` — 2 und 10 Teams, alle Themes, `A`/Leertaste/Niemand, Taste während des Öffnens, Übergänge, FPS-Ausgabe notieren. **Settings-Layout wurde nicht visuell geprüft** (nur per Tests).
+- Windows-Test (Flüssigkeit) — macht Laurin.
+- Danach: Merge nach `master`, Release-Tag (Laurin pusht selbst).
+
 ## Architektur
 
-**Flow:** `main.py` → Startscreen → (optional) Settings → **Intro** → Game → Scores
+**Flow (ein Fenster, Szenen):** `main.py` → `StartScene` → (optional) `SettingsScene` → `StudioIntroScene` → `JeopardyIntroScene` → `BoardScene` → `ScoresScene` → Ende
 
 | Datei | Funktion |
 |---|---|
-| `main.py` | Einstiegspunkt, sequentieller Flow |
-| `startscreen.py` | Tkinter Canvas Animation (Typewriter-Titel, Gold-Linie, pulsierender Text mit Farbwechsel, Vignette-Effekt) |
-| `settings.py` | Settings Screen mit 4 Tabs (TEAMS / FRAGENSET / DESIGN / START): Team-Config (2-10 Teams, `r.MIN_TEAMS`/`r.MAX_TEAMS`), Fragenset-Editor (JSON CRUD), Theme-Auswahl, Hover/Focus-Effekte |
-| `intro.py` | Cinematic Intro-Sequenz zwischen Settings und Game: 9 Animations-Phasen (Letter-Drop, Tagline, Team-Cards, Stats, "DRÜCKE ENTER"-Pulse). Audio parallel via `audio_player`. Dauer ~18 s aktive Animation + Hold-State |
-| `game.py` | Jeopardy-Board mit Flip-Animationen, Raised-Relief-Buttons, Hover-Effekte, dynamische Teams, 30-Sekunden-Timer-Audio pro Frage |
-| `scores.py` | Animiertes Balkendiagramm mit Gewinner-Hervorhebung (Gold-Border), Titel + Footer |
-| `resources.py` | Shared State, Font-Fallback, JSON Load/Save, **Design System** (Farben, Typografie, Spacing), Theme-Persistenz |
-| `audio_player.py` | Wrapper um `pygame.mixer` — lazy init, graceful fallback wenn pygame fehlt. `play_music()`, `stop_music()`, `is_playing()`, `play_sound()` |
-| `build.sh` | Build-Script für macOS/Windows (venv + PyInstaller) |
-| `jeopardy.spec` | PyInstaller-Spec: bundelt `questionsets/` + `audio/` + pygame-Submodule/SDL-Binaries + plattform-abhängiges App-Icon |
-| `assets/` | App-Icon-Dateien: `icon_source.png` (Master), `icon.icns` (macOS), `icon.ico` (Windows), `regenerate_icons.sh` (Helper) |
+| `main.py` | Einstiegspunkt: lädt Theme + Default-Set, baut **ein** `scene.App` und verdrahtet die Szenen per Callbacks. Theme-Wechsel → neue `SettingsScene` ohne Übergang |
+| `scene.py` | `Scene` (Basis: `enter/exit/on_key`, `tween()`, `later()`, `track()`, eigenes Canvas-Tag, `widgets`-Liste) und `App` (Fenster + Canvas + Animator, `show(scene, transition=True)` mit Shutter-Übergang `SHUTTER_MS=150` pro Hälfte, `run()`, `quit()`) |
+| `anim.py` | Zeitbasierte Tweens (`Animator`, ~60 fps über `root.after(16)`), Easing-Funktionen, `lerp`, `blend` (Hex, `#rgb` und Tk-Farbnamen). `advance()` für Tests. `JEOPARDY_FPS=1` gibt Frame-Intervalle aus |
+| `studio_draw.py` | Zeichenhelfer: `radial_background`, `recolor_background`, `draw_tile`, `shadow_text`, `draw_theme_preview`, `StudioButton` (primary/secondary/tab) |
+| `startscreen.py` | `StartScene`: Buchstaben fallen ein, Akzent-Linie, Name des Fragensets, pulsierender Hinweis |
+| `settings.py` | `SettingsScene` mit 4 Tabs (TEAMS / FRAGENSET / DESIGN / START); Widgets direkt auf `app.root` über dem Canvas; Tab-Unterstreichung gleitet, Inhalt gleitet 12 px ein |
+| `studio_intro.py` | `StudioIntroScene`: „LAURIN PRESENTS“ (clean) → N im Ring, Pixel-Raster 320×180 mit Glitch, Zoom, 1,5 Drehungen, Kollaps zu einem Punkt (~7,3 s, stumm, jede Taste überspringt) |
+| `intro.py` | `JeopardyIntroScene` „Show-Ansage“: Gold-Streif → Studiolicht → Titel-Zoom → Tagline → Teams einzeln → Stats → „DRÜCKE ENTER ZUM START“. Intro-Audio startet mit dem Streif |
+| `game.py` | `BoardScene`: Kategorien-Header (gemeinsame, automatisch schrumpfende Schrift), Kacheln mit Hover-Lift, Flip, Score-Leiste |
+| `card_state.py` | Reine State-Machine für eine offene Karte (`question` / `answer_manual` / `answer_post_score`) → `Result(action, team, then_show_answer)` |
+| `scores.py` | `ScoresScene` + reine Layout-Funktion `scores_layout(w, h, points)` |
+| `resources.py` | Shared State, Font-Fallback, JSON Load/Save, Themes (Studio-Slots + abgeleitete Legacy-Slots), Tasten-Helper, `current_set_name` |
+| `audio_player.py` | Wrapper um `pygame.mixer` — lazy init, graceful fallback |
+| `build.sh` / `jeopardy.spec` | Build (venv + PyInstaller), s. u. |
+| `assets/` | App-Icons |
 
-**Shared State:** `resources.py` enthält module-level Variablen (`teams`, `team_points`, `categories`, `values`, `questions`, `to_be_switched_int`), die von allen Modulen gelesen/geschrieben werden.
+**Shared State:** `resources.py` enthält module-level Variablen (`teams`, `team_points`, `categories`, `values`, `questions`, `answers`, `show_answers`, `to_be_switched_int`, `current_set_name`), die von allen Modulen gelesen/geschrieben werden.
 
-**Design System:** `resources.py` definiert zentrale Konstanten, die alle Module importieren:
-- **Farben:** `BLUE`, `GOLD`, `DARK_BLUE`, `CARD_BG`, `BORDER_BLUE`, `SHADOW`, `HOVER_GOLD`, `ACTIVE_GOLD`, `LABEL_GRAY`, `HINT_GRAY`, `ERROR_RED`, `SUCCESS_GREEN`
-- **Typografie:** `FONT_TITLE` (48), `FONT_SECTION` (24), `FONT_BODY` (16), `FONT_SMALL` (13), `FONT_BUTTON` (14)
-- **Spacing:** `SPACING_MAJOR` (40), `SPACING_SECTION` (20), `SPACING_ELEMENT` (10)
+### Szenen-System
 
-### Theme-System (Farb-Paletten)
+- Eine Szene zeichnet alles mit ihrem Tag `scene.tag` auf `app.canvas`; echte Widgets (nur Settings) kommen in `self.widgets`. `exit()` bricht alle Tweens der Szene ab, löscht das Tag und zerstört die Widgets.
+- Animationen immer über `self.tween(ms, on_update, easing, on_done, delay_ms)` bzw. `self.later(ms, fn)` — nie direkt `root.after`, damit beim Szenenwechsel nichts nachläuft.
+- Tasten kommen zentral über `App` (`<KeyPress>` auf root) an `scene.on_key(event)`; während eines Übergangs werden Tasten ignoriert, ein weiteres `show()` wird eingereiht.
+- Übergang: zwei Shutter-Rechtecke in `r.BG_EDGE` schließen/öffnen (Canvas hat kein Alpha). Studio-Intro → Jeopardy-Intro und Theme-Wechsel laufen mit `transition=False`.
 
-Die Farbkonstanten (`BLUE`, `GOLD`, `DARK_BLUE`, `CARD_BG`, `BORDER_BLUE`, `SHADOW`, `HOVER_GOLD`, `ACTIVE_GOLD`, `LABEL_GRAY`, `HINT_GRAY`) sind **nicht mehr statisch**, sondern werden aus einem Theme-Dict gesetzt. `ERROR_RED` / `SUCCESS_GREEN` bleiben themeübergreifend konstant.
+### Theme-System
 
-**Verfügbare Themes** (`r.THEMES` in `resources.py`):
-| Key | Label | Look |
+**10 Themes** in `r.THEMES`, Reihenfolge `r.THEME_ORDER`:
+
+| Key | Label | Grundton / Akzent |
 |---|---|---|
-| `classic` | Classic Jeopardy | Blau (#060CE9) + Gold (#DBAB51) — Default |
-| `modern_dark` | Modern Dark | Navy (#0A0A1A) + Neon-Cyan (#00D4FF) — aus `mockups/mockup_2_modern_dark.html` |
-| `minimal_clean` | Minimal Clean | Dunkelblau (#1A1A2E) + Amber (#FFAA00) — aus `mockups/mockup_5_minimal_clean.html` |
-| `emerald` | Emerald Luxury | Anthrazit (#0D1B14) + Smaragd (#10B981) |
+| `classic` | Classic Jeopardy | #060CE9 / #DBAB51 (Default) |
+| `modern_dark` | Modern Dark | #0A0A1A / #00D4FF |
+| `minimal_clean` | Minimal Clean | #1A1A2E / #FFAA00 |
+| `emerald` | Emerald Luxury | #0D1B14 / #10B981 |
+| `bordeaux` | Bordeaux Gala | #5a0f1e / #E3B860 |
+| `royal` | Royal Purple | #33178a / #F2C14E |
+| `ocean` | Ocean Teal | #065a70 / #FFD166 |
+| `silver` | Midnight Silver | #1b2433 / #DDE3EC |
+| `arcade` | Neon Arcade | #1a0440 / #FF3EA5 |
+| `sunset` | Sunset Coral | #22184a / #FF7A59 |
 
-Jedes Theme liefert alle Farb-Slots. Die historischen Namen (`BLUE`, `GOLD`) werden semantisch als "Primär" / "Akzent" interpretiert — sie können je nach Theme auch Cyan, Amber oder Grün enthalten.
+- **Studio-Slots** (neu, von allen neuen Szenen benutzt): `BG_CENTER`, `BG_MID`, `BG_EDGE`, `TILE_TOP`, `TILE_BOTTOM`, `TILE_EDGE`, `ACCENT`, `CAT_BG`, `DIM`.
+- **Legacy-Slots** (`BLUE`, `GOLD`, `DARK_BLUE`, `CARD_BG`, …) gibt es weiter; für die neuen Themes werden sie aus den Studio-Slots abgeleitet (`_derive_legacy_slots`).
+- `apply_theme(name)` setzt beide Slot-Sätze als Modul-Globals; `load_current_theme()` / `save_current_theme(name)` → `theme.json` neben `questionsets/`.
+- `settings.py` hat lokale Aliase (`GOLD`, `CARD_BG`, …) mit **Studio-Bedeutung** (GOLD→ACCENT, CARD_BG→DIM-Panel, DARK_BLUE→Eingabefeld, BORDER_BLUE→CAT_BG); `_rebind_colors()` läuft in `enter()`.
+- DESIGN-Tab: 5×2 Karten, jede ein Canvas mit `draw_theme_preview` (Mini-Board, Score-Leiste, offene Frage), aktives Theme mit Akzent-Rahmen + Badge „AKTIV“. Klick sichert erst Teams/Fragen aus der UI, dann `apply_theme` + `save_current_theme` + `on_theme_change` (per `after_idle`).
 
-**API in `resources.py`:**
-- `apply_theme(name)` — setzt die Modul-Konstanten neu
-- `load_current_theme()` / `save_current_theme(name)` — Persistenz in `theme.json` (neben `questionsets/`)
-- `current_theme_name` — Name des aktuell aktiven Themes
+### Board & Flip (`game.py`)
 
-**Startup-Reihenfolge in `main.py`:**
-```python
-import resources as r
-r.apply_theme(r.load_current_theme())   # MUSS vor GUI-Imports stehen
-import startscreen, settings, intro, game, scores
-```
-Das ist wichtig, weil GUI-Module beim Import ihre lokalen Farb-Aliase (`BLUE = r.BLUE` etc.) einmalig aus `r` binden. Würde `apply_theme` erst *nach* den Imports laufen, hätten sie noch die Classic-Werte.
-
-**Rebind bei Theme-Wechsel (Live-Refresh):** Jedes GUI-Modul hat eine `_rebind_colors()`-Funktion, die seine lokalen Farb-Aliase aus `r.*` neu setzt. Wird zu Beginn jeder `run()`-Funktion aufgerufen — und in `settings.py` zusätzlich im `__init__` des Screens.
-
-**DESIGN-Tab in Settings:** Vierter Tab (zwischen FRAGENSET und START). 2×2-Grid aus Theme-Karten mit Name, Beschreibung, 4 Farb-Swatches (Primär/Akzent/Eingabe/Label) und Gold-Border + "AKTIV"-Badge für die aktuelle Wahl. Klick auf eine Karte:
-1. Teams/Fragen aus UI in State sichern
-2. `r.apply_theme(name)` + `r.save_current_theme(name)`
-3. Flag `theme_changed = True`, `root.destroy()`
-4. `run()` läuft in einer `while True`-Schleife und baut den Screen frisch auf, bis `theme_changed` False bleibt.
-
-### Game-Board Farb-Logik
-
-`game.py` leitet drei dynamische Farben pro Theme ab (in `_rebind_colors()`):
-- **`HOVER_BG = r.CARD_BG`** — Hintergrund beim Hover auf einen Wert-Button
-- **`ANSWERED_BG = _darken_hex(r.DARK_BLUE, 0.5)`** — Hintergrund beantworteter Buttons ("vergessen"-Look)
-- **`DARK_BLUE`** — explizit beim Aufflippen einer Frage neu gesetzt, damit Hover-Reste nicht in die Fragenansicht überleben (`self.config(background=DARK_BLUE)` in `flip()` kurz vor `visible_text()`)
-
-`_darken_hex(hex, factor)` ist ein Helper in `game.py` — multipliziert jeden RGB-Kanal mit `factor`.
+- Flip-Kette (Dauern × `FLIP_SLOW = 1.7`): Anheben (380) → Zusammenstauchen (170) → Rückseite mit Kategorie + Wert → Aufklappen (170) → Wachsen auf Vollbild (420) → Fragetext blendet ein (280) → **Timer-Audio startet**.
+- Taste während des Öffnens: Animation springt von der aktuellen Geometrie aus weiter.
+- Schließen: Text aus (140) → Karte fliegt zurück (400 × 1,7, ease-in-out). Nach der letzten Frage nach 1 s → Finale.
+- Punkte: Score zählt hoch (`SCORE_COUNT_MS = 600`), Team-Abschnitt blinkt (`SCORE_FLASH_MS = 700`).
+- Beantwortete Kacheln: `DIM` mit `CAT_BG`-Rand.
 
 ### Audio-System
 
-**Modul `audio_player.py`** (Import-Alias: `audio`):
-- Lazy-Init: `pygame.mixer.init()` läuft erst beim ersten `play_*()`-Aufruf
-- Wenn pygame fehlt oder Init scheitert: alle Calls werden zu No-Ops, das Spiel läuft weiter ohne Ton (Fallback-Fehler per `print` geloggt)
-- Audio-Dateien liegen in `audio/` und werden via `r.resource_path("audio/<filename>")` aufgelöst — funktioniert sowohl in Dev als auch im PyInstaller-Bundle (`sys._MEIPASS`)
-- API:
-  - `play_music(filename, loop=False)` — Hintergrundmusik (ein Stream zur Zeit)
-  - `stop_music()` — idempotent
-  - `is_playing()` — True wenn Musik läuft
-  - `play_sound(filename)` — Sound-Effekt auf separatem Channel, überlappt mit Musik
-- `PYGAME_HIDE_SUPPORT_PROMPT=1` ist gesetzt, um die Banner-Ausgabe zu unterdrücken
+**Modul `audio_player.py`** (Import-Alias: `audio`): lazy `pygame.mixer.init()`, ohne pygame werden alle Calls zu No-Ops. Dateien in `audio/`, aufgelöst über `r.resource_path("audio/<filename>")` (Dev + PyInstaller). API: `play_music(filename, loop=False)`, `stop_music()`, `is_playing()`, `play_sound(filename)`.
 
-**Aktuelle Audio-Dateien** in `audio/`:
 | Datei | Verwendung |
 |---|---|
-| `Jeopardy intro with host introduction.mp3` | Intro-Sequenz (~30 s) — spielt parallel zur Canvas-Animation in `intro.py` |
-| `30 Seconds To Answer Jeopardy Timer #challenge #timer #jeopardy.mp3` | Timer pro Frage in `game.py`, **startet wenn die Frage Fullscreen erreicht hat** (Ende von Phase 2 in `flip()`) |
+| `Jeopardy intro with host introduction.mp3` | Jeopardy-Intro, startet mit dem Gold-Streif (Studio-Intro ist stumm) |
+| `30 Seconds To Answer Jeopardy Timer #challenge #timer #jeopardy.mp3` | Timer pro Frage, startet wenn der Fragetext eingeblendet ist |
 
-**Timer-Stopp-Trigger in `game.py` (`keyboard_input`):**
-- **Leertaste** (`event.keysym == "space"`) → `audio.stop_music()`, Frage bleibt offen
-- **Team-Taste `1`–`N`** → Audio stoppt + Punkte vergeben
-- **Niemand-Taste `N+1`** → Audio stoppt + keine Punkte
-- Safety: `audio.stop_music()` auch nach `root.mainloop()` in `game.run()`, falls Fenster mit offener Frage geschlossen wird
+`App.quit()` ruft `audio.stop_music()`; Enter/Escape im Intro stoppen das Intro-Audio.
 
-### Antworten-Feature
+### Karten-Tasten (`card_state.py`)
 
-Optionales Anzeigen der Antwort nach Beantwortung einer Frage. Aktiv nur
-wenn `show_answers=true` im Set UND die Frage ein nicht-leeres `a`-Feld hat.
-
-**State-Maschine pro `LButton`:**
-| State | Beschreibung |
-|---|---|
-| `question` | Frage sichtbar (Standard) |
-| `answer_manual` | Spielleiter hat `A` gedrückt — Antwort sichtbar, Punkte noch offen |
-| `answer_post_score` | Punkte vergeben, Antwort wird gezeigt bis beliebige Taste die Karte schließt |
-
-**Tasten:**
-- `A` (in `question`): Audio stop, Flip zur Gold-Antwort-Seite
-- `1`-`N` / `N+1` (in `question`): Punkte vergeben → bei aktivem Toggle Auto-Flip zu `answer_post_score`, sonst direkt zu Board
-- `1`-`N` / `N+1` (in `answer_manual`): Punkte vergeben → State `answer_post_score`
-- Sonstige Taste (in `answer_manual`): zurück zur Frage
-- Beliebige Taste (in `answer_post_score`): Karte zum Board
-
-**Antwort-Seite Visuals:** `r.GOLD` als Background, `r.DARK_BLUE` als Foreground.
-Header `ANTWORT`, darunter Antwort-Text. In `answer_manual` zusätzlicher Footer
-`Beliebige Taste: zurück`.
-
-**Datenmodell:** `r.questions[i][j]` ist String (Frage), `r.answers[i][j]` ist String
-(Antwort, ggf. leer). `r.show_answers` ist bool. Beim Laden eines Sets wird ein
-String-Format (`"Frage"`) zu `{"q": "Frage", "a": ""}` normalisiert.
-
-### Intro-Sequenz
-
-**Timeline (`intro.py`):**
-| Zeit | Phase | Inhalt |
+| State | Taste | Ergebnis |
 |---|---|---|
-| 0.0 – 2.0 s | Fade-In | Fenster-Alpha 0→1 (via `-alpha`, falls WM unterstützt), Sterne-Feld pulsiert |
-| 2.0 – 4.5 s | Letter-Drop | "JEOPARDY" — Buchstaben fallen einzeln (300 ms Offset) mit Bounce |
-| 4.5 – 5.5 s | Underline | Gold-Linie wächst von Mitte nach außen unter dem Titel |
-| 5.5 – 8.0 s | Tagline | "DAS QUIZ-SPIEL FÜR TEAMS" fadet ein (Color-Interpolation, da tkinter kein Alpha auf Canvas-Items hat) |
-| 8.0 – 10.0 s | Shrink | Titel + Linie schrumpfen nach oben, Tagline fadet raus |
-| 10.0 – 12.0 s | Team-Cards | Karten erscheinen nacheinander (350 ms Offset) mit Team-Name + Farb-Streifen |
-| 13.0 – 15.0 s | Stats | 3 Zahlen fadet nacheinander ein: `KATEGORIEN` / `FRAGEN` / `MAX. PUNKTE` |
-| 16.0 s + | Prompt + Hold | "DRÜCKE ENTER ZUM START" in Gold-Border pulsiert unendlich |
+| `question` | Leertaste | Timer-Audio stoppt, Frage bleibt |
+| `question` | `A` (nur wenn `show_answers` und Antwort vorhanden) | Flip zur Antwortseite (`answer_manual`) |
+| `question` | Team-Taste / Niemand | Punkte (bzw. keine), dann Antwort (`answer_post_score`, falls aktiv) oder zurück zum Board |
+| `answer_manual` | Team-Taste / Niemand | Punkte → `answer_post_score` |
+| `answer_manual` | sonstige Taste | zurück zur Frage |
+| `answer_post_score` | beliebige Taste | Karte schließt |
 
-**Stats werden dynamisch berechnet** aus dem aktuell geladenen Fragenset:
-- `KATEGORIEN = len(r.categories)`
-- `FRAGEN = len(r.categories) * len(r.values)`
-- `MAX. PUNKTE = sum(r.values) * len(r.categories)`
+Antwortseite: `ACCENT` als Hintergrund, `DIM` als Schrift; Footer „Beliebige Taste: zurück“ in `answer_manual`. Datenmodell: `r.questions[i][j]` / `r.answers[i][j]` Strings, `r.show_answers` bool.
 
-**Skip:** `Enter`, `KP_Enter` oder `Escape` schließt das Intro jederzeit (nicht nur während der Hold-Phase). Escape setzt zusätzlich `intro.skipped = True`.
+### Intros
 
-**Team-Card-Layout ist responsive:** `card_w` wird dynamisch aus Fensterbreite berechnet (`card_w = min(200, 0.13*w, (0.85*w - gaps) // n_teams)`), damit 6 Teams auch auf 1024px-Screens passen. **Ab 7 Teams zwei Reihen** (z. B. 5 + 5, Karten-Höhe 0.14h ab y=0.27h, Offset 250 ms statt 350 ms), damit nichts mit den Stats kollidiert.
+**Studio-Intro** (`studio_intro.py`, Sekunden): 0,4–3,1 „LAURIN“ + „PRESENTS“ (dünne Schrift, clean) · 3,3–3,7 N im Ring mit Glitch · 3,7–5,6 langsames Wachsen · 5,6–6,6 beschleunigter Zoom mit Glitch · 6,6–7,3 1,5 Drehungen + Kollaps zu einem Punkt · danach Jeopardy-Intro. Konstanten: `PIXEL_W, PIXEL_H = 320, 180`, `GLITCH = 1.0`, `TURNS = 1.5`. Das Monogramm wird pro Zeile als „Runs“ berechnet (ein Rechteck pro Run).
 
-**Color-Blending-Helper** (`_blend(c1, c2, t)`) simuliert Alpha-Fading durch RGB-Interpolation, da Canvas-Items kein `alpha` haben. Fade-in = Text startet in Hintergrund-Farbe (unsichtbar) und interpoliert zu Ziel-Farbe.
+**Jeopardy-Intro** (`intro.py`, ms; `u` = Breite/100): 0 Gold-Streif + Audio · 900 Studiolicht aus Schwarz · 1200 „JEOPARDY“ zoomt ein · 2900 Tagline · 4400 Titel wandert nach oben · 5300 Teams einzeln groß, dann in die Teamreihe (`team_slot_ms(n)` = 600–1300 ms pro Team) · danach Stats (`KATEGORIEN`, `FRAGEN`, `MAX. PUNKTE`) und pulsierender Prompt. Ab 7 Teams zwei Reihen. Enter/KP_Enter/Escape beenden jederzeit, Escape setzt `intro.skipped`.
+
+### Finale (`scores.py`)
+
+`scores_layout(w, h, points)`: Basislinie 0,78 h, maximale Balkenhöhe = Platz zwischen Titel-Linie und Basislinie minus Platz für Krone + Punktzahl; Abstand 0,06 w (≤ 6 Teams) bzw. 0,02 w. Ab 300 ms wachsen alle Balken 2,5 s gleichzeitig, bei 3 s Krone + Pulse + 70 Konfetti für Gewinner (Gleichstand: alle; alle 0 Punkte: niemand), bei 4,2 s „ENTER ZUM BEENDEN“. Enter/Escape beendet die App.
 
 ### Viele Teams (7–10)
 
-Layout-Anpassungen, die erst ab 7 Teams greifen (bis 6 bleibt alles wie vorher):
-- **Settings TEAMS-Tab:** 5 Karten pro Zeile statt 3; Tasten-Info kompakt (`1–9, 0 = Team 1–10   ß = Niemand`) statt Namensliste
-- **Settings START-Tab:** Team-Liste zweispaltig
-- **Game-Score-Bar:** kleinere Schrift (13/17 statt 16/20), Namen-Label auf Abschnittsbreite begrenzt (abschneiden statt überlappen)
-- **Scores:** `compact`-Modus in `BLabel` (kleinere Schrift), Balken-Abstand 20 statt 50px. Balkenbreite wird **inkl. Abständen** berechnet (fixte auch Überlauf bei 6 Teams auf ~1440px)
-- **Intro:** zwei Karten-Reihen (s. o.)
-- `TEAM_PALETTE` hat 10 Farben, Color-Picker zeigt 5 Spalten
+Settings: 5 Team-Karten pro Zeile, kompakte Tasten-Info. Board-Score-Leiste: kleinere Schrift, Namen gekürzt. Intro: zwei Teamreihen. Finale: kompakte Namen, engere Balken. `TEAM_PALETTE` hat 10 Farben (enthält Tk-Farbnamen wie `"green"` — deshalb versteht `anim.blend` auch Farbnamen).
 
 ### Mockups
 
-`mockups/intro_sequence.html` — animierter HTML-Prototyp der Intro-Sequenz (Phasen-Timeline-Overlay, Replay-Button). Dient als visuelle Referenz bei Änderungen an `intro.py`.
+`docs/superpowers/specs/2026-12-07-overhaul-mockups/` — HTML-Mockups des Overhauls (Board, Flip, Intros, Finale, Settings, Themes). `mockups/` enthält die alten Mockups.
 
 **Fragensets:** JSON-Dateien in `questionsets/`. Format:
 ```json
@@ -200,7 +165,7 @@ Das Script:
 1. Erstellt/nutzt `.venv_build/`
 2. Mit `--install`: installiert aus `requirements.txt` (oder Fallback: `pyinstaller pygame`)
 3. Ohne `--install`: prüft ob pygame in venv vorhanden ist, installiert ggf. nach (Intro-Audio würde sonst fehlen)
-4. Prüft alle Quelldateien (`main.py`, `startscreen.py`, `settings.py`, `game.py`, `scores.py`, `resources.py`, `intro.py`, `audio_player.py`) + Ordner `questionsets/` + `audio/`
+4. Prüft alle Quelldateien (`main.py`, `startscreen.py`, `settings.py`, `game.py`, `scores.py`, `resources.py`, `intro.py`, `audio_player.py`, `anim.py`, `scene.py`, `studio_draw.py`, `card_state.py`, `studio_intro.py`) + Ordner `questionsets/` + `audio/`
 5. Warnt wenn `audio/Jeopardy intro with host introduction.mp3` fehlt (Build läuft trotzdem weiter)
 6. Ruft `pyinstaller jeopardy.spec --noconfirm` auf
 7. macOS: ad-hoc signiert + ditto-ZIP
@@ -228,7 +193,7 @@ PyInstaller kann NICHT cross-compilen. Mac-Build auf Mac, Windows-Build auf Wind
 ### GitHub Actions
 
 `.github/workflows/build.yml` baut automatisch für Mac + Windows. **Trigger:** Tag-Push (`v*`).
-Aktueller Versionsstand: zuletzt veröffentlicht **v10.1.0** (10-Teams-Feature).
+Aktueller Versionsstand: zuletzt veröffentlicht **v10.1.0** (10-Teams-Feature); Overhaul liegt auf Branch `overhaul`, noch nicht released.
 
 **Drei-Job-Struktur** (seit 2026-05-06, mirror von `build.sh`):
 - `build-macos` läuft auf `macos-15` (Apple Silicon; `macos-14` wurde von GitHub abgeschaltet, Stand 2026-12) → installiert `requirements.txt`, baut via `pyinstaller jeopardy.spec`, ad-hoc `codesign --force --deep -s -`, packt mit `ditto -c -k --sequesterRsrc --keepParent` → Artifact **`Jeopardy-macOS-arm64.zip`**.
@@ -255,29 +220,29 @@ Achtung: Actions löst das Gatekeeper-Problem nicht (Runner hat keine Apple Deve
 ## Bekannte Probleme / TODOs
 
 1. **Gatekeeper / kein echtes Codesigning** — Actions signiert nur ad-hoc; Nutzer müssen einmalig `xattr -cr ~/Downloads/Jeopardy.app` ausführen. Echtes Signing bräuchte Apple Developer Account (99€/Jahr) + Notarization.
-2. **Settings Screen Layout** — Bei sehr kleinen/großen Bildschirmen könnte das .place()-Layout nicht optimal aussehen
+2. **Settings-Layout** — `.place()` mit festen Pixelwerten; bei kleinen Bildschirmen (z. B. 1280×720) wird der FRAGENSET-Editor zu hoch (5 Werte × 80 px). Overhaul-Look der Settings nur per Tests geprüft, nicht visuell.
 3. **Font "Arial Rounded MT Bold"** — Fallback auf "Arial" → "Helvetica" eingebaut, aber nicht auf einem System ohne den Font getestet
-4. **Startscreen nach Settings** — Wenn man im Settings Escape drückt, beendet sich die App komplett (kein Zurück zum Startscreen)
-5. **Kein Zurück-Button im Game** — Einmal gestartet gibt es keinen Abbruch
-6. **Keine UI-Lautstärke-Steuerung** — System-Lautstärke wird vertraut (bewusste Design-Entscheidung)
-7. **Audio-Drift** — Intro-Audio (pygame) und Canvas-Animation (tkinter `after()`) laufen auf getrennten Pfaden — bei 30 s Clip nicht hörbar, aber kein garantierter Sync
-8. **`tkinter -alpha` + Fullscreen** — auf Linux-WMs ggf. ignoriert; `intro.py` fängt `TclError` ab und zeigt das Fenster dann einfach voll opak
-9. **FRAGENSET-Editor wird durch Antwort-Felder doppelt so hoch** — pro Frage gibt es jetzt 2 Eingabefelder (Frage + Antwort) übereinander. Bei vielen Fragen pro Kategorie könnte das Layout unhandlich werden. Mögliche Lösung: Antwort-Feld collapsible (per `+`-Button) oder nur sichtbar wenn der Set-Toggle aktiv ist. Aktuell YAGNI bis es konkret stört.
+4. **Escape in den Settings** beendet die App (kein Zurück zum Startscreen)
+5. **Kein Zurück im Spiel** — einmal gestartet gibt es keinen Abbruch außer Fenster schließen
+6. **Keine UI-Lautstärke-Steuerung** — bewusste Design-Entscheidung
+7. **Audio-Drift** — Intro-Audio (pygame) und Canvas-Animation laufen auf getrennten Uhren, kein garantierter Sync
+8. **Performance auf schwachen Rechnern ungetestet** — Intros zeichnen ihre dynamischen Items pro Frame neu; mit `JEOPARDY_FPS=1` prüfen (v. a. Windows)
+9. **FRAGENSET-Editor wird durch Antwort-Felder doppelt so hoch** — aktuell YAGNI
 
 ## Konventionen
 
-- Alle GUI-Module exportieren `run()` — erstellt eigenes `tk.Tk()`, läuft `mainloop()`, wird mit `destroy()` beendet
-- Font immer über `r.FONT` referenzieren (nie hardcoded)
-- **Farben immer über `resources.py`-Konstanten** (`r.BLUE`, `r.GOLD`, etc.) — nie `"blue"` oder hardcoded Hex. Ausnahmen: pure Grautöne (`#404040` für Borders), die theme-neutral sind.
-- Layout: `.place()` Geometry Manager durchgehend
-- Tastenbelegung: `1`-`N` für Teams, `N+1` für Niemand (dynamisch), `Space` stoppt Frage-Timer-Audio, `A` deckt Antwort auf (wenn `show_answers=true` und Antwort hinterlegt). **Team 10 = `0`**, Niemand bei 9 Teams = `0`, bei 10 Teams = `ß` (Fallback `-`, keysym `ssharp`/`minus`). Logik zentral in `resources.py`: `team_key(idx)`, `nobody_key_label(n)`, `key_to_team_index(char, n)`, `is_nobody_key(char, keysym, n)` — nie in GUI-Modulen nachbauen.
-- **Buttons:** Primär = Gold-Hintergrund, Sekundär = Grau mit Gold-Hover (via `_make_secondary_btn` / `_bind_hover`)
-- **Eingabefelder:** Gold Focus-Border via `_bind_focus_border`
-- **Card-Layout** in Settings: `CardFrame`-Klasse für visuelle Sektions-Trennung
-- **Theme-Farben:** Alle GUI-Module dürfen lokale Aliase (`BLUE = r.BLUE`) haben, **müssen** aber eine `_rebind_colors()` bereitstellen und sie am Anfang ihrer `run()` aufrufen. Ohne Rebind sehen sie nach einem Theme-Wechsel die alten Classic-Werte.
-- **Neue Themes hinzufügen:** Einfach einen Eintrag in `r.THEMES` ergänzen (muss alle Slots `BLUE`, `GOLD`, `DARK_BLUE`, `CARD_BG`, `BORDER_BLUE`, `SHADOW`, `HOVER_GOLD`, `ACTIVE_GOLD`, `LABEL_GRAY`, `HINT_GRAY` sowie `label` und `description` liefern). Der DESIGN-Tab erkennt neue Themes automatisch.
-- **Neue Audio-Assets:** Datei in `audio/` ablegen, über `audio.play_music("filename.mp3")` abspielen. PyInstaller bundelt den Ordner automatisch (via `jeopardy.spec`).
-- **Canvas-Animations:** Kein echtes Alpha möglich — für Fade-Effekte `_blend(c1, c2, t)` in `intro.py` nutzen (RGB-Interpolation). Pattern: Start-Item in Hintergrundfarbe erzeugen (unsichtbar), dann zu Ziel-Farbe interpolieren.
+- **Jede Ansicht ist eine `Scene`** (`scene.py`); kein eigenes `tk.Tk()` außer in `scene.App`. Neue Ansichten in `main.py` per Callback verdrahten.
+- **Animationen nur über `self.tween()` / `self.later()`** der Szene (zeitbasiert, werden beim Szenenwechsel abgebrochen). Kein `root.after` in Szenen.
+- **Kein Alpha auf dem Canvas:** Fades = Farbübergang mit `anim.blend(c1, c2, t)` (Item startet in Hintergrundfarbe). Verläufe = gestapelte Formen, Glow = gedimmte Kopien.
+- **Farben über die Studio-Slots** (`r.BG_MID`, `r.ACCENT`, `r.TILE_TOP`, …) — nie hardcoded Hex außer theme-neutralem Schwarz/Weiß/Grau.
+- Font immer über `r.FONT`.
+- Layout der Settings: `.place()`; Szenen zeichnen relativ zur Fenstergröße (`app.w`, `app.h`).
+- Tastenbelegung: `1`-`N` Teams, `N+1` Niemand; Team 10 = `0`, Niemand bei 9 Teams = `0`, bei 10 Teams = `ß` (Fallback `-`). Logik nur in `resources.py` (`team_key`, `nobody_key_label`, `key_to_team_index`, `is_nobody_key`).
+- **Buttons in den Settings:** `sd.StudioButton` (`primary` = Akzent, `secondary` = Kachel, `tab`); `place(width, height)` passt die Zeichnung an.
+- **Eingabefelder:** Akzent-Fokusrand via `_bind_focus_border`.
+- **Neues Theme:** Eintrag mit allen Studio-Slots in `_STUDIO_COLORS` + Text in `_NEW_THEME_TEXT` + Key in `THEME_ORDER`; Legacy-Slots werden abgeleitet. Der DESIGN-Tab zeigt es automatisch (Grid ist auf 10 ausgelegt).
+- **Neue Audio-Assets:** Datei in `audio/`, abspielen mit `audio.play_music("datei.mp3")`.
+- **Tests:** `test_overhaul.py` für alle neuen Module; Szenen-Tests laufen mit `scene.App(fullscreen=False, size=...)`, `app.root.withdraw()` und `app.anim.advance(sekunden)`. Tests dürfen nicht in `theme.json` schreiben (`r._theme_config_path` per monkeypatch umbiegen).
 
 ## Git
 
