@@ -28,33 +28,26 @@ import scores
 
 
 def main():
-    # 1. Startscreen mit Animation (Typewriter-Titel, pulsierender Text)
-    startscreen.run()
+    # Default-Fragenset VOR dem Startscreen laden, damit der Startscreen es
+    # anzeigen kann. Die Settings können ein anderes Set laden.
+    r.ensure_default_questionset()
+    r.load_question_set("ergo_default.json")
 
-    # Escape im Startscreen → sofort beenden
+    # 1. Startscreen (Escape beendet sofort)
+    startscreen.run()
     if startscreen.quit_app:
         sys.exit(0)
 
-    # 2. Sicherstellen, dass mindestens das Default-Fragenset existiert
-    r.ensure_default_questionset()
-
-    # 3. Settings nur anzeigen, wenn der User im Startscreen 'S' gedrückt hat
+    # 2. Settings nur, wenn im Startscreen 'S' gedrückt wurde
     if startscreen.show_settings:
         settings.run()
-    else:
-        # Direkter Flow: Default-Fragenset laden (wie es Settings sonst tun würde)
-        r.load_question_set("ergo_default.json")
 
-    # 4. Team-Punkte und to_be_switched_int zurücksetzen (frisches Spiel)
+    # 3. Frisches Spiel: Punkte + verbleibende Fragen zurücksetzen
     r.reset_game_state()
 
-    # 5. Cinematic Intro-Sequenz (Audio + Animation) vor dem Gameboard
+    # 4. Intro → Board → Ergebnisse
     intro.run()
-
-    # 6. Das eigentliche Jeopardy-Board anzeigen
     game.run()
-
-    # 7. Ergebnisse anzeigen: animiertes Balkendiagramm mit Gewinner-Highlight
     scores.run()
 
 

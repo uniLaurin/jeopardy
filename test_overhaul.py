@@ -116,3 +116,54 @@ def test_draw_tile_and_background_are_tagged():
     sd.recolor_background(c, ids, 0.0)
     assert c.itemcget(ids[0], "fill").lower() == "#000000"
     root.destroy()
+
+
+# ---------------------------------------------------------------------------
+# Task 4: App + Scene
+# ---------------------------------------------------------------------------
+
+def test_show_without_transition_swaps_scenes_and_quit_stops_audio():
+    import scene
+    from unittest.mock import patch
+
+    log = []
+
+    class Probe(scene.Scene):
+        def enter(self):
+            log.append(("enter", id(self)))
+
+        def exit(self):
+            log.append(("exit", id(self)))
+            super().exit()
+
+    app = scene.App(fullscreen=False, size=(640, 360))
+    app.root.withdraw()
+    a, b = Probe(app), Probe(app)
+    app.show(a, transition=False)
+    app.show(b, transition=False)
+    assert log[:3] == [("enter", id(a)), ("exit", id(a)), ("enter", id(b))]
+    assert app.scene is b
+    with patch("audio_player.stop_music") as stop:
+        app.quit()
+        app.quit()   # idempotent
+    assert stop.called
+
+
+def test_transition_swaps_after_shutter():
+    import scene
+    entered = []
+
+    class S(scene.Scene):
+        def enter(self):
+            entered.append(self)
+
+    app = scene.App(fullscreen=False, size=(640, 360))
+    app.root.withdraw()
+    first, second = S(app), S(app)
+    app.show(first, transition=False)
+    app.show(second)                 # mit Shutter
+    assert app.scene is first        # noch nicht gewechselt
+    app.anim.advance(1)
+    assert app.scene is second and entered == [first, second]
+    assert not app.canvas.find_withtag("shutter")
+    app.quit()
