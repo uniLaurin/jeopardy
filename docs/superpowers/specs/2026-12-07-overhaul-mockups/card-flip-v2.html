@@ -1,0 +1,76 @@
+<style>
+  .stage { position:relative; height:380px; max-width:640px; margin:0 auto; border-radius:8px; overflow:hidden; padding:10px; box-sizing:border-box;
+           background: radial-gradient(ellipse at center, #1a22d8 0%, #060CE9 45%, #03066b 100%);
+           font-family:"Arial Rounded MT Bold", Arial, sans-serif; }
+  .g { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; height:100%; grid-template-rows: 30px repeat(3,1fr); }
+  .ct { color:#fff; background:#0a10b8; border-bottom:3px solid #DBAB51; font-size:11px; display:flex; align-items:center; justify-content:center; letter-spacing:1px; }
+  .c, .ov .face { color:#DBAB51; background:linear-gradient(#0a12f5,#0508b0); font-weight:bold; font-size:26px;
+       box-shadow: inset 0 2px 0 rgba(255,255,255,.25), inset 0 -3px 0 rgba(0,0,0,.35), 0 3px 0 #020450; text-shadow:2px 2px 0 #000;
+       display:flex; align-items:center; justify-content:center; }
+  .c.done { background:#03055a; color:transparent; text-shadow:none; box-shadow: inset 0 0 0 1px #0a10b8; }
+  .ov { position:absolute; z-index:5; cursor:pointer; }
+  .ov .face { position:absolute; inset:0; flex-direction:column; }
+  .back-label { font-size:13px; letter-spacing:2px; color:#fff; }
+  .back-val { font-size:30px; }
+  .qtext { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:0 50px;
+           color:#fff; font-size:30px; text-transform:uppercase; line-height:1.3; opacity:0; }
+  .qfoot { position:absolute; bottom:16px; left:0; right:0; text-align:center; font-size:11px; color:#DBAB51; text-shadow:none; letter-spacing:3px; opacity:0; }
+  .controls { text-align:center; margin-top:14px; }
+  .play { margin:0 6px; padding:9px 18px; border:none; border-radius:6px; background:#DBAB51; color:#03066b; font-weight:bold; cursor:pointer; }
+  .play.alt { background:#2a2f55; color:#DBAB51; }
+  .tl { max-width:640px; margin:14px auto 0; font-size:12px; opacity:.8; }
+</style>
+
+<h2>Variante 2, langsamer und mit Text-Fix</h2>
+<p class="subtitle">Was sich geändert hat: Während die Karte fliegt und sich dreht, zeigt die Rückseite nur <b>Kategorie und Punkte</b>. Die eigentliche Frage blendet erst ein, wenn die Karte voll offen ist. Dann bricht der Text nicht ständig neu um und zappelt nicht. Das ist auch in tkinter der saubere Weg.</p>
+
+<div class="stage" id="s"></div>
+<div class="controls">
+  <button class="play" onclick="play(1.35)">▶ Etwas langsamer (≈1,9 s)</button>
+  <button class="play alt" onclick="play(1.7)">▶ Deutlich langsamer (≈2,4 s)</button>
+  <button class="play alt" onclick="play(1)">▶ Bisheriges Tempo (≈1,4 s)</button>
+</div>
+<p class="tl">Ablauf: Karte hebt sich mit Schatten heraus und fliegt in die Mitte → dreht sich (Rückseite: Kategorie und Punkte) → wächst auf Vollbild → Frage blendet ein, <b>dann startet der Timer-Sound</b>. Klick auf die offene Frage schickt sie zurück.</p>
+
+<script>
+(function(){
+  const cats=["GESCHICHTE","SPORT","FIRMA","MUSIK"], vals=[100,200,300];
+  const qs=["Wie viele Spieler stehen bei einem Fußballteam auf dem Platz?","In welchem Jahr fiel die Berliner Mauer?","Welcher Planet ist der größte im Sonnensystem?","Wie heißt die Hauptstadt von Australien?"];
+  const s=document.getElementById('s');
+  function build(){ let h='<div class="g">'; cats.forEach(c=>h+='<div class="ct">'+c+'</div>');
+    vals.forEach(v=>cats.forEach((c,i)=>h+='<div class="c" data-cat="'+c+'">'+v+'</div>')); s.innerHTML=h+'</div>'; }
+  build();
+  let busy=false;
+  const OUT='cubic-bezier(.16,1,.3,1)', IN='cubic-bezier(.5,0,.75,0)', INOUT='cubic-bezier(.65,0,.35,1)';
+  const anim=(el,f,ms,e)=>el.animate(f,{duration:ms,easing:e,fill:'forwards'}).finished;
+  const box=(x,y,w,h)=>({left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
+
+  window.play=async function(k){
+    if(busy) return; busy=true;
+    let free=[...s.querySelectorAll('.c:not(.done)')]; if(!free.length){ build(); free=[...s.querySelectorAll('.c')]; }
+    const cell=free[Math.floor(Math.random()*free.length)];
+    const sr=s.getBoundingClientRect(), cr=cell.getBoundingClientRect();
+    const slot=[cr.left-sr.left, cr.top-sr.top, cr.width, cr.height], W=sr.width, H=sr.height;
+    const mw=W*.42, mh=H*.42, mid=[(W-mw)/2,(H-mh)/2,mw,mh];
+    const ov=document.createElement('div'); ov.className='ov'; Object.assign(ov.style,box(...slot));
+    ov.innerHTML='<div class="face"><span class="back-val">'+cell.textContent+'</span></div>'+
+                 '<div class="qtext">'+qs[Math.floor(Math.random()*qs.length)]+'</div>'+
+                 '<div class="qfoot">'+cell.dataset.cat+' · '+cell.textContent+' PUNKTE</div>';
+    s.appendChild(ov); cell.style.visibility='hidden';
+    const face=ov.querySelector('.face'), qt=ov.querySelector('.qtext'), qf=ov.querySelector('.qfoot');
+
+    await anim(ov,[{...box(...slot),filter:'drop-shadow(0 0 0 rgba(0,0,0,0))'},{...box(...mid),filter:'drop-shadow(0 14px 22px rgba(0,0,0,.6))'}],380*k,OUT);
+    await anim(face,[{transform:'scaleX(1)'},{transform:'scaleX(0)'}],170*k,IN);
+    face.innerHTML='<span class="back-label">'+cell.dataset.cat+'</span><span class="back-val">'+cell.textContent+'</span>';
+    await anim(face,[{transform:'scaleX(0)'},{transform:'scaleX(1)'}],170*k,OUT);
+    await anim(ov,[{...box(...mid),filter:'drop-shadow(0 14px 22px rgba(0,0,0,.6))'},{...box(0,0,W,H),filter:'drop-shadow(0 0 0 rgba(0,0,0,0))'}],420*k,OUT);
+    anim(face.firstChild,[{opacity:1},{opacity:0}],150*k,'linear'); if(face.lastChild!==face.firstChild) anim(face.lastChild,[{opacity:1},{opacity:0}],150*k,'linear');
+    await anim(qt,[{opacity:0},{opacity:1}],280*k,'linear'); anim(qf,[{opacity:0},{opacity:1}],280*k,'linear');
+
+    ov.onclick=async()=>{ ov.onclick=null;
+      anim(qf,[{opacity:1},{opacity:0}],120,'linear'); await anim(qt,[{opacity:1},{opacity:0}],140,'linear');
+      await anim(ov,[box(0,0,W,H),box(...slot)],400*k,INOUT);
+      cell.classList.add('done'); cell.style.visibility=''; ov.remove(); busy=false; };
+  };
+})();
+</script>

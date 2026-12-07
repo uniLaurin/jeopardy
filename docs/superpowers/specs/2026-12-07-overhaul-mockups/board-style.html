@@ -1,0 +1,76 @@
+<style>
+  .b { padding:14px; border-radius:8px; font-family: "Arial Rounded MT Bold", Arial, sans-serif; }
+  .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  .cat { font-size:11px; text-align:center; padding:8px 2px; letter-spacing:1px; }
+  .cell { height:46px; display:flex; align-items:center; justify-content:center; font-size:20px; font-weight:bold; cursor:pointer; transition: transform .18s cubic-bezier(.2,.8,.2,1), box-shadow .18s, background .18s; }
+  .cell.done { opacity:.25; }
+  .bar { display:flex; justify-content:space-around; margin-top:12px; padding:8px; font-size:12px; }
+  .bar b { display:block; font-size:16px; }
+
+  /* A: Studio */
+  .A { background: radial-gradient(ellipse at center, #1a22d8 0%, #060CE9 45%, #03066b 100%); }
+  .A .cat { color:#fff; background:#0a10b8; border-bottom:3px solid #DBAB51; }
+  .A .cell { color:#DBAB51; background:linear-gradient(#0a12f5,#0508b0); box-shadow: inset 0 2px 0 rgba(255,255,255,.25), inset 0 -3px 0 rgba(0,0,0,.35), 0 3px 0 #020450; text-shadow: 2px 2px 0 #000; }
+  .A .cell:hover { transform: translateY(-3px); box-shadow: inset 0 2px 0 rgba(255,255,255,.35), 0 6px 14px rgba(0,0,0,.5), 0 0 0 2px #DBAB51; }
+  .A .bar { background:#03066b; color:#fff; border-top:2px solid #DBAB51; }
+
+  /* B: Modern flat */
+  .B { background:#0b1030; }
+  .B .cat { color:#9aa4d6; text-transform:uppercase; font-size:10px; }
+  .B .cell { color:#fff; background:#161d4d; border-radius:10px; font-size:18px; }
+  .B .cell:hover { background:#222b6b; transform: scale(1.06); box-shadow:0 0 0 2px #DBAB51, 0 8px 20px rgba(219,171,81,.25); color:#DBAB51; }
+  .B .bar { color:#c6cbe8; }
+  .B .bar span { padding:4px 10px; border-radius:20px; background:#161d4d; }
+
+  /* C: Premium */
+  .C { background:#0c0c10; }
+  .C .cat { color:#DBAB51; border:1px solid #3a3222; font-size:10px; letter-spacing:2px; }
+  .C .cell { color:#DBAB51; background:#15151b; border:1px solid #3a3222; font-weight:normal; letter-spacing:1px; }
+  .C .cell:hover { border-color:#DBAB51; background:#1d1a12; box-shadow: 0 0 18px rgba(219,171,81,.35), inset 0 0 12px rgba(219,171,81,.15); }
+  .C .bar { color:#bbb; border-top:1px solid #3a3222; }
+  .C .bar b { color:#DBAB51; font-weight:normal; }
+</style>
+
+<h2>Welche Richtung soll das Board grundsätzlich haben?</h2>
+<p class="subtitle">Fahr mit der Maus über die Felder, dann siehst du den Hover-Effekt. Es geht um die <b>Form</b> (Tiefe, Kanten, Typo, Hover), nicht um die Farben, denn die 4 Themes bleiben. Alles hier lässt sich in tkinter auf einem Canvas umsetzen.</p>
+
+<div class="cards">
+  <div class="card" data-choice="studio" onclick="toggleSelect(this)">
+    <div class="card-image"><div class="b A">
+      <div class="grid">
+        <div class="cat">GESCHICHTE</div><div class="cat">SPORT</div><div class="cat">FIRMA</div><div class="cat">MUSIK</div>
+        <div class="cell">100</div><div class="cell">100</div><div class="cell done">100</div><div class="cell">100</div>
+        <div class="cell">200</div><div class="cell done">200</div><div class="cell">200</div><div class="cell">200</div>
+        <div class="cell">300</div><div class="cell">300</div><div class="cell">300</div><div class="cell">300</div>
+      </div>
+      <div class="bar"><div>Team Rot<b>400</b></div><div>Team Blau<b>200</b></div><div>Team Grün<b>0</b></div></div>
+    </div></div>
+    <div class="card-body"><h3>A · TV-Studio</h3><p>Nah am Fernseh-Original: plastische Kacheln mit Kante und Schatten, Gold-Zahlen mit Schlagschatten, Licht in der Mitte des Hintergrunds. Wirkt nach „Show“.</p></div>
+  </div>
+
+  <div class="card" data-choice="modern" onclick="toggleSelect(this)">
+    <div class="card-image"><div class="b B">
+      <div class="grid">
+        <div class="cat">Geschichte</div><div class="cat">Sport</div><div class="cat">Firma</div><div class="cat">Musik</div>
+        <div class="cell">100</div><div class="cell">100</div><div class="cell done">100</div><div class="cell">100</div>
+        <div class="cell">200</div><div class="cell done">200</div><div class="cell">200</div><div class="cell">200</div>
+        <div class="cell">300</div><div class="cell">300</div><div class="cell">300</div><div class="cell">300</div>
+      </div>
+      <div class="bar"><span>Team Rot <b style="display:inline">400</b></span><span>Team Blau <b style="display:inline">200</b></span><span>Team Grün <b style="display:inline">0</b></span></div>
+    </div></div>
+    <div class="card-body"><h3>B · Modern / Flat</h3><p>Abgerundete, flache Kacheln, viel Luft, ruhige Typo. Beim Hover zoomt die Kachel leicht und leuchtet. Wirkt wie eine aktuelle App.</p></div>
+  </div>
+
+  <div class="card" data-choice="premium" onclick="toggleSelect(this)">
+    <div class="card-image"><div class="b C">
+      <div class="grid">
+        <div class="cat">GESCHICHTE</div><div class="cat">SPORT</div><div class="cat">FIRMA</div><div class="cat">MUSIK</div>
+        <div class="cell">100</div><div class="cell">100</div><div class="cell done">100</div><div class="cell">100</div>
+        <div class="cell">200</div><div class="cell done">200</div><div class="cell">200</div><div class="cell">200</div>
+        <div class="cell">300</div><div class="cell">300</div><div class="cell">300</div><div class="cell">300</div>
+      </div>
+      <div class="bar"><div>Team Rot<b>400</b></div><div>Team Blau<b>200</b></div><div>Team Grün<b>0</b></div></div>
+    </div></div>
+    <div class="card-body"><h3>C · Premium / Gala</h3><p>Dunkel, feine Gold-Linien, dünne Typo, beim Hover ein weicher Glow. Wirkt edel, eher Abendveranstaltung als TV.</p></div>
+  </div>
+</div>

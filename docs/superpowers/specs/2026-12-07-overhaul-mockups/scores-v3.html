@@ -1,0 +1,89 @@
+<style>
+  .wrap { max-width:760px; margin:0 auto 30px; }
+  .stg { position:relative; aspect-ratio:16/9; overflow:hidden; border-radius:8px; container-type:inline-size;
+         background: radial-gradient(ellipse at 50% 45%, #1a22d8 0%, #060CE9 40%, #03066b 100%);
+         font-family:"Arial Rounded MT Bold", Arial, sans-serif; color:#fff; }
+  .stg * { box-sizing:border-box; }
+  .ttl { position:absolute; top:4%; left:0; right:0; text-align:center; color:#DBAB51; font-size:4.6cqw; font-weight:bold; text-shadow:.3cqw .3cqw 0 #000; }
+  .ln { position:absolute; top:14%; left:38%; right:38%; height:.35cqw; background:#DBAB51; }
+  .base { position:absolute; left:8%; right:8%; top:78%; height:.3cqw; background:#0a10b8; }
+  .col { position:absolute; bottom:22%; width:14cqw; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; }
+  .bar { width:100%; height:0; background:linear-gradient(#0a12f5,#0508b0); position:relative;
+         box-shadow: inset 0 .25cqw 0 rgba(255,255,255,.25), inset 0 -.3cqw 0 rgba(0,0,0,.35), 0 .3cqw 0 #020450; }
+  .bar i { position:absolute; top:0; left:0; right:0; height:.8cqw; }
+  .pts { color:#DBAB51; font-size:3cqw; font-weight:bold; text-shadow:.25cqw .25cqw 0 #000; margin-bottom:.8cqw; opacity:0; }
+  .nm { position:absolute; top:100%; margin-top:1.2cqw; font-size:1.7cqw; white-space:nowrap; opacity:0; }
+  .crown { font-size:3.2cqw; color:#DBAB51; opacity:0; margin-bottom:.4cqw; }
+  .conf { position:absolute; width:.8cqw; height:1.4cqw; top:-3%; }
+  .rank { position:absolute; top:100%; margin-top:4cqw; font-size:1.2cqw; color:#c9cdf0; letter-spacing:.2cqw; opacity:0; }
+  .spot { position:absolute; inset:0; background:radial-gradient(circle at var(--x,50%) 55%, rgba(0,0,0,0) 0 12cqw, rgba(0,0,10,.7) 22cqw); opacity:0; pointer-events:none; }
+  .foot { position:absolute; bottom:3%; left:0; right:0; text-align:center; font-size:1.2cqw; color:#9aa0c8; opacity:0; }
+  .btn { margin-top:10px; padding:8px 16px; border:none; border-radius:6px; background:#DBAB51; color:#03066b; font-weight:bold; cursor:pointer; }
+  .meta { font-size:13px; opacity:.8; margin-top:6px; }
+  .pick { display:block !important; }
+</style>
+
+<h2>Finale v3: Variante A, ohne Gold-Rand, Balken mit Platz zur Schrift</h2>
+<p class="subtitle">Der Gewinner bekommt keinen Gold-Rand mehr, nur Krone, ein kurzes Aufpulsen und Konfetti. Die maximale Balkenhöhe wird aus dem freien Platz berechnet: Basislinie minus Titel minus Krone und Punktzahl. Der höchste Balken samt Krone bleibt also immer unter der Überschrift. Probier auch „Knapp“ (alle fast gleich) und „Haushoch“ (ein Team weit vorn).</p>
+
+<div class="options" style="display:block">
+<div class="wrap option pick" data-choice="together" onclick="toggleSelect(this)">
+  <h3>A · Alle gleichzeitig</h3>
+  <div class="stg" id="A"></div>
+  <button class="btn" onclick="event.stopPropagation();T=SETS.normal;runA()">▶ Normal</button> <button class="btn" onclick="event.stopPropagation();T=SETS.close;runA()">▶ Knapp</button> <button class="btn" onclick="event.stopPropagation();T=SETS.blow;runA()">▶ Haushoch</button>
+  <p class="meta">Alle Balken wachsen zusammen in 2,5 s mit Abbremsen, die Punkte zählen mit. Dann leuchtet der Gewinner gold auf, bekommt eine Krone, und Konfetti fällt. Kurz und knackig.</p>
+</div>
+</div>
+
+<script>
+(function(){
+  const SETS=window.SETS={normal:[["Team Rot","#e74c3c",2400],["Team Blau","#3498db",3100],["Team Grün","#2ecc71",1200],["Team Gelb","#f1c40f",1800]],
+    close:[["Team Rot","#e74c3c",2900],["Team Blau","#3498db",3100],["Team Grün","#2ecc71",3000],["Team Gelb","#f1c40f",2800]],
+    blow:[["Team Rot","#e74c3c",8800],["Team Blau","#3498db",900],["Team Grün","#2ecc71",400],["Team Gelb","#f1c40f",0]]};
+  window.T=SETS.normal;
+  const OUT='cubic-bezier(.16,1,.3,1)', BOUNCE='cubic-bezier(.34,1.56,.64,1)';
+  const tm={A:[],B:[]};
+  // Platz-Rechnung: Basislinie minus (Titel+Linie+Abstand) minus (Krone+Punkte über dem Balken)
+  const STAGE_H=56.25, BASE_TOP=STAGE_H*0.78, TITLE_BOTTOM=STAGE_H*0.14+0.35, GAP=2, ABOVE_BAR=3.2*1.2+0.4+3*1.2+0.8;
+  const MAXH=BASE_TOP-TITLE_BOTTOM-GAP-ABOVE_BAR;
+  const A_=(el,f,ms,e,d)=>el.animate(f,{duration:ms,easing:e||OUT,fill:'both',delay:d||0});
+  function count(el,to,ms){ const s=performance.now(); (function f(n){ const p=Math.min(1,(n-s)/ms), e=1-Math.pow(1-p,3); el.textContent=Math.round(to*e).toLocaleString('de-DE'); if(p<1) requestAnimationFrame(f); })(s); }
+  function build(id){ (tm[id]).forEach(clearTimeout); tm[id]=[]; const s=document.getElementById(id);
+    s.innerHTML='<div class="ttl">ERGEBNISSE</div><div class="ln"></div><div class="base"></div><div class="spot"></div><div class="foot">ENTER ZUM BEENDEN</div>';
+    const max=Math.max(1,...T.map(t=>t[2])), n=T.length, w=14, gap=6, total=n*w+(n-1)*gap, x0=(100-total)/2;
+    const cols=T.map(([name,c,p],i)=>{ const col=document.createElement('div'); col.className='col'; col.style.left=(x0+i*(w+gap))+'cqw';
+      col.innerHTML='<div class="crown">♛</div><div class="pts">0</div><div class="bar"><i style="background:'+c+'"></i></div><div class="nm" style="color:'+c+'">'+name+'</div><div class="rank"></div>';
+      s.appendChild(col); return {col,p,c,h:(p/max)*MAXH,win:p===max&&p>0}; });
+    return {s,cols}; }
+  const at=(id,ms,fn)=>tm[id].push(setTimeout(fn,ms));
+  function confetti(s,id){ const cs=['#DBAB51','#e74c3c','#3498db','#2ecc71','#f1c40f','#fff'];
+    for(let i=0;i<70;i++){ const d=document.createElement('div'); d.className='conf'; d.style.left=(Math.random()*100)+'%'; d.style.background=cs[i%cs.length]; s.appendChild(d);
+      const dur=1800+Math.random()*1600, dx=(Math.random()-.5)*12, rot=(Math.random()*720-360);
+      d.animate([{transform:'translate(0,0) rotate(0)'},{transform:'translate('+dx+'cqw,62cqw) rotate('+rot+'deg)'}],{duration:dur,delay:Math.random()*600,easing:'cubic-bezier(.3,.1,.6,1)',fill:'both'}); } }
+  function winFx(s,c,id){ c.col.classList.add('win'); A_(c.col.querySelector('.crown'),[{opacity:0,transform:'translateY(-3cqw) scale(.4)'},{opacity:1,transform:'none'}],600,BOUNCE);
+    A_(c.col,[{transform:'scale(1)'},{transform:'scale(1.06)'},{transform:'scale(1)'}],700,'ease-in-out'); confetti(s,id); }
+
+  window.runA=function(){ const {s,cols}=build('A');
+    cols.forEach((c,i)=>{ const bar=c.col.querySelector('.bar'), pts=c.col.querySelector('.pts'), nm=c.col.querySelector('.nm');
+      at('A',300,()=>{ A_(nm,[{opacity:0},{opacity:1}],400,'linear'); A_(bar,[{height:'0'},{height:c.h+'cqw'}],2500); A_(pts,[{opacity:0},{opacity:1}],300,'linear'); count(pts,c.p,2500); }); });
+    at('A',3000,()=>winFx(s,cols.find(c=>c.win),'A'));
+    at('A',4200,()=>A_(s.querySelector('.foot'),[{opacity:0},{opacity:1}],600,'linear'));
+  };
+
+  window.runB=function(){ const {s,cols}=build('B');
+    cols.forEach(c=>A_(c.col.querySelector('.nm'),[{opacity:0},{opacity:1}],400,'linear',200));
+    const order=[...cols].sort((a,b)=>a.p-b.p); let t=900;
+    order.forEach((c,idx)=>{ const last=idx===order.length-1, place=order.length-idx;
+      const bar=c.col.querySelector('.bar'), pts=c.col.querySelector('.pts'), rk=c.col.querySelector('.rank');
+      if(last){ const spot=s.querySelector('.spot'); const x=(parseFloat(c.col.style.left)+7)+'%';
+        at('B',t,()=>{ spot.style.setProperty('--x',x); A_(spot,[{opacity:0},{opacity:1}],700,'linear'); }); t+=1400; }
+      const dur=last?1600:1100;
+      at('B',t,()=>{ A_(bar,[{height:'0'},{height:c.h+'cqw'}],dur); A_(pts,[{opacity:0},{opacity:1}],250,'linear'); count(pts,c.p,dur);
+        rk.textContent=place+'. PLATZ'; A_(rk,[{opacity:0},{opacity:1}],400,'linear',dur*.6); });
+      t+=dur+(last?0:500);
+      if(last) at('B',t,()=>{ winFx(s,c,'B'); A_(s.querySelector('.spot'),[{opacity:1},{opacity:0}],900,'linear',600); });
+    });
+    at('B',t+1500,()=>A_(s.querySelector('.foot'),[{opacity:0},{opacity:1}],600,'linear'));
+  };
+})();
+</script>

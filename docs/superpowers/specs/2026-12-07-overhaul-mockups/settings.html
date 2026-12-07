@@ -1,0 +1,152 @@
+<style>
+  .scr { position:relative; max-width:900px; margin:0 auto 28px; aspect-ratio:16/10; border-radius:8px; overflow:hidden; container-type:inline-size;
+         background: radial-gradient(ellipse at 50% 35%, #1a22d8 0%, #060CE9 45%, #03066b 100%);
+         font-family:"Arial Rounded MT Bold", Arial, sans-serif; color:#fff; }
+  .scr * { box-sizing:border-box; }
+  .h1 { position:absolute; top:2.4cqw; left:0; right:0; text-align:center; color:#DBAB51; font-size:3.6cqw; font-weight:bold; text-shadow:.3cqw .3cqw 0 #000; letter-spacing:.2cqw; }
+  .h1line { position:absolute; top:7.6cqw; left:36%; right:36%; height:.3cqw; background:#DBAB51; }
+  .tabs { position:absolute; top:9.6cqw; left:3cqw; right:3cqw; display:grid; grid-template-columns:repeat(4,1fr); gap:.8cqw; }
+  .tab { height:4.2cqw; display:flex; align-items:center; justify-content:center; font-size:1.5cqw; letter-spacing:.2cqw; color:#9aa4d6; cursor:pointer;
+         background:linear-gradient(#0a10c8,#0508a0); box-shadow: inset 0 .2cqw 0 rgba(255,255,255,.18), inset 0 -.25cqw 0 rgba(0,0,0,.35), 0 .25cqw 0 #020450;
+         transition: transform .18s cubic-bezier(.2,.8,.2,1), color .18s; }
+  .tab:hover { transform:translateY(-.25cqw); color:#DBAB51; }
+  .tab.on { color:#DBAB51; background:linear-gradient(#1520ff,#0a10c8); }
+  .uline { position:absolute; top:13.5cqw; height:.35cqw; background:#DBAB51; transition: left .35s cubic-bezier(.16,1,.3,1), width .35s; }
+  .body { position:absolute; top:15.6cqw; left:3cqw; right:3cqw; bottom:2.4cqw; }
+  .pane { position:absolute; inset:0; opacity:0; pointer-events:none; transform:translateY(.8cqw); transition: opacity .25s, transform .35s cubic-bezier(.16,1,.3,1); }
+  .pane.on { opacity:1; pointer-events:auto; transform:none; }
+  .panel { background:rgba(3,6,107,.55); box-shadow: inset 0 0 0 .12cqw #0a10b8; padding:1.6cqw; }
+  .lbl { font-size:1.05cqw; letter-spacing:.2cqw; color:#9aa4d6; margin-bottom:.5cqw; }
+  .sec { font-size:1.7cqw; color:#DBAB51; letter-spacing:.2cqw; margin-bottom:1.2cqw; text-shadow:.15cqw .15cqw 0 #000; }
+  .inp { background:#02044a; box-shadow: inset 0 .25cqw .4cqw rgba(0,0,0,.6); border:.12cqw solid #0a10b8; color:#fff; font-size:1.3cqw; padding:.7cqw .9cqw; width:100%; font-family:inherit; outline:none; transition:border-color .15s, box-shadow .15s; }
+  .inp:focus { border-color:#DBAB51; box-shadow: inset 0 .25cqw .4cqw rgba(0,0,0,.6), 0 0 0 .2cqw rgba(219,171,81,.25); }
+  .btn { border:none; font-family:inherit; cursor:pointer; font-size:1.2cqw; letter-spacing:.15cqw; padding:.8cqw 1.4cqw; transition: transform .15s cubic-bezier(.2,.8,.2,1), filter .15s; }
+  .btn:hover { transform:translateY(-.2cqw); filter:brightness(1.12); }
+  .btn:active { transform:translateY(.1cqw); }
+  .pri { background:linear-gradient(#f0c56a,#c99637); color:#03066b; font-weight:bold; box-shadow: inset 0 .2cqw 0 rgba(255,255,255,.5), 0 .3cqw 0 #8a6420; }
+  .sec-btn { background:linear-gradient(#0a12f5,#0508b0); color:#DBAB51; box-shadow: inset 0 .2cqw 0 rgba(255,255,255,.22), 0 .3cqw 0 #020450; }
+  .tc { position:relative; padding:1.2cqw 1.2cqw 1.2cqw 1.8cqw; }
+  .tc i { position:absolute; left:0; top:0; bottom:0; width:.6cqw; }
+  .sw { width:3cqw; height:2.2cqw; display:inline-block; vertical-align:middle; box-shadow: inset 0 0 0 .15cqw rgba(255,255,255,.5); cursor:pointer; }
+  .list div { padding:.6cqw .9cqw; font-size:1.2cqw; cursor:pointer; border-left:.35cqw solid transparent; }
+  .list div:hover { background:#0a10b8; }
+  .list div.sel { background:#0a10b8; border-left-color:#DBAB51; color:#DBAB51; }
+  .tg { display:inline-block; width:3.4cqw; height:1.8cqw; border-radius:1cqw; background:#DBAB51; position:relative; vertical-align:middle; margin-right:.8cqw; }
+  .tg::after { content:''; position:absolute; right:.25cqw; top:.25cqw; width:1.3cqw; height:1.3cqw; border-radius:50%; background:#03066b; }
+  .th { position:relative; padding:1.4cqw; cursor:pointer; transition: transform .18s; }
+  .th:hover { transform:translateY(-.25cqw); }
+  .th.act { box-shadow: inset 0 0 0 .2cqw #DBAB51; }
+  .badge { position:absolute; top:1cqw; right:1cqw; background:#DBAB51; color:#03066b; font-size:.9cqw; padding:.2cqw .6cqw; font-weight:bold; }
+  .pulse { animation: pl 1.8s ease-in-out infinite; } @keyframes pl { 0%,100%{opacity:1} 50%{opacity:.35} }
+  .key { display:inline-block; border:.15cqw solid #DBAB51; padding:.2cqw .8cqw; margin:0 .4cqw; }
+</style>
+
+<h2>Startscreen und Settings im Studio-Look</h2>
+<p class="subtitle">Gleiche Bedienung und gleiche Inhalte wie bisher, nur neu gestaltet. Die Tabs sind klickbar: Die Gold-Unterstreichung gleitet, und der Inhalt blendet weich um. Buttons und Tabs heben sich beim Hover leicht an. Eingabefelder sind eingelassen und bekommen beim Fokus einen Gold-Rand.</p>
+
+<h3 style="max-width:900px;margin:0 auto 8px">1 · Startscreen (für dich als Spielleiter)</h3>
+<div class="scr" style="aspect-ratio:16/9">
+  <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">
+    <div style="color:#DBAB51;font-size:11cqw;font-weight:bold;text-shadow:.5cqw .5cqw 0 #000">JEOPARDY</div>
+    <div style="width:44cqw;height:.4cqw;background:#DBAB51;margin:1cqw 0 4cqw"></div>
+    <div class="pulse" style="color:#DBAB51;font-size:1.9cqw;letter-spacing:.3cqw"><span class="key">ENTER</span> START &nbsp;&nbsp;·&nbsp;&nbsp; <span class="key">S</span> SETTINGS</div>
+  </div>
+  <div style="position:absolute;bottom:2cqw;left:0;right:0;text-align:center;font-size:1.1cqw;color:#7d86c4;letter-spacing:.2cqw">Fragenset: ERGO Standard · 4 Teams · ESC beendet</div>
+</div>
+
+<h3 style="max-width:900px;margin:0 auto 8px">2 · Settings</h3>
+<div class="scr" id="set">
+  <div class="h1">SETUP</div><div class="h1line"></div>
+  <div class="tabs">
+    <div class="tab on" data-t="teams">TEAMS</div><div class="tab" data-t="fs">FRAGENSET</div><div class="tab" data-t="design">DESIGN</div><div class="tab" data-t="start">START</div>
+  </div>
+  <div class="uline" id="ul"></div>
+  <div class="body">
+    <!-- TEAMS -->
+    <div class="pane on" id="p-teams">
+      <div style="display:flex;align-items:center;gap:1.2cqw;margin-bottom:1.6cqw">
+        <div class="sec" style="margin:0">TEAMS</div><div style="flex:1"></div>
+        <span class="lbl" style="margin:0">ANZAHL</span>
+        <button class="btn sec-btn">−</button><span style="font-size:2cqw;color:#DBAB51;width:3cqw;text-align:center">4</span><button class="btn sec-btn">+</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1.4cqw">
+        <div class="panel tc"><i style="background:#e74c3c"></i><div class="lbl">TEAM 1 · TASTE 1</div><input class="inp" value="Team Rot"><div style="margin-top:1cqw" class="lbl">FARBE &nbsp;<span class="sw" style="background:#e74c3c"></span></div></div>
+        <div class="panel tc"><i style="background:#3498db"></i><div class="lbl">TEAM 2 · TASTE 2</div><input class="inp" value="Team Blau"><div style="margin-top:1cqw" class="lbl">FARBE &nbsp;<span class="sw" style="background:#3498db"></span></div></div>
+        <div class="panel tc"><i style="background:#2ecc71"></i><div class="lbl">TEAM 3 · TASTE 3</div><input class="inp" value="Team Grün"><div style="margin-top:1cqw" class="lbl">FARBE &nbsp;<span class="sw" style="background:#2ecc71"></span></div></div>
+        <div class="panel tc"><i style="background:#f1c40f"></i><div class="lbl">TEAM 4 · TASTE 4</div><input class="inp" value="Team Gelb"><div style="margin-top:1cqw" class="lbl">FARBE &nbsp;<span class="sw" style="background:#f1c40f"></span></div></div>
+      </div>
+      <div style="position:absolute;bottom:0;left:0;right:0;text-align:center;font-size:1.1cqw;color:#9aa4d6">Tasten im Spiel: <b style="color:#DBAB51">1–4</b> Team · <b style="color:#DBAB51">5</b> Niemand · <b style="color:#DBAB51">Leertaste</b> Timer stopp · <b style="color:#DBAB51">A</b> Antwort</div>
+    </div>
+    <!-- FRAGENSET -->
+    <div class="pane" id="p-fs">
+      <div style="display:grid;grid-template-columns:24% 1fr;gap:1.4cqw;height:100%">
+        <div class="panel" style="display:flex;flex-direction:column">
+          <div class="lbl">FRAGENSETS</div>
+          <div class="list" style="flex:1"><div class="sel">ERGO Standard</div><div>Weihnachtsfeier</div><div>Allgemeinwissen</div></div>
+          <div style="display:flex;gap:.6cqw;margin-bottom:.8cqw"><button class="btn sec-btn" style="flex:1">Neu</button><button class="btn sec-btn" style="flex:1">Löschen</button></div>
+          <button class="btn pri">Speichern</button>
+        </div>
+        <div class="panel" style="display:flex;flex-direction:column;gap:1cqw">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.2cqw">
+            <div><div class="lbl">NAME</div><input class="inp" value="ERGO Standard"></div>
+            <div><div class="lbl">WERTE</div><input class="inp" value="100, 200, 300, 400, 500"></div>
+          </div>
+          <div style="font-size:1.15cqw"><span class="tg"></span>Antworten nach Beantwortung anzeigen</div>
+          <div style="display:grid;grid-template-columns:30% 1fr;gap:1.2cqw;flex:1;min-height:0">
+            <div style="display:flex;flex-direction:column">
+              <div class="lbl">KATEGORIEN</div>
+              <div class="list" style="flex:1;background:#02044a"><div>Geschichte</div><div class="sel">Sport</div><div>Firma</div><div>Musik</div></div>
+              <div style="display:flex;gap:.6cqw;margin-top:.6cqw"><button class="btn sec-btn" style="flex:1">+ Kat.</button><button class="btn sec-btn" style="flex:1">− Kat.</button></div>
+            </div>
+            <div style="overflow:hidden">
+              <div class="lbl">FRAGEN · SPORT</div>
+              <div style="display:grid;grid-template-columns:4cqw 1fr;gap:.5cqw .8cqw;align-items:center">
+                <span style="color:#DBAB51;font-size:1.3cqw">100</span><input class="inp" value="Wie viele Spieler hat ein Fußballteam?">
+                <span></span><input class="inp" style="font-size:1.1cqw;color:#9aa4d6" value="Antwort: 11">
+                <span style="color:#DBAB51;font-size:1.3cqw">200</span><input class="inp" value="Wie lang ist ein Marathon?">
+                <span></span><input class="inp" style="font-size:1.1cqw;color:#9aa4d6" value="Antwort: 42,195 km">
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- DESIGN -->
+    <div class="pane" id="p-design">
+      <div class="sec">FARB-DESIGN</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.4cqw">
+        <div class="panel th act"><span class="badge">AKTIV</span><div style="font-size:1.5cqw;color:#DBAB51">Classic Jeopardy</div><div class="lbl" style="margin:.4cqw 0 1cqw">Blau und Gold wie im Fernsehen</div><span class="sw" style="background:#060CE9"></span> <span class="sw" style="background:#DBAB51"></span> <span class="sw" style="background:#02044a"></span></div>
+        <div class="panel th"><div style="font-size:1.5cqw;color:#DBAB51">Modern Dark</div><div class="lbl" style="margin:.4cqw 0 1cqw">Navy und Neon-Cyan</div><span class="sw" style="background:#0A0A1A"></span> <span class="sw" style="background:#00D4FF"></span> <span class="sw" style="background:#14142a"></span></div>
+        <div class="panel th"><div style="font-size:1.5cqw;color:#DBAB51">Minimal Clean</div><div class="lbl" style="margin:.4cqw 0 1cqw">Dunkelblau und Amber</div><span class="sw" style="background:#1A1A2E"></span> <span class="sw" style="background:#FFAA00"></span> <span class="sw" style="background:#232342"></span></div>
+        <div class="panel th"><div style="font-size:1.5cqw;color:#DBAB51">Emerald Luxury</div><div class="lbl" style="margin:.4cqw 0 1cqw">Anthrazit und Smaragd</div><span class="sw" style="background:#0D1B14"></span> <span class="sw" style="background:#10B981"></span> <span class="sw" style="background:#16261d"></span></div>
+      </div>
+    </div>
+    <!-- START -->
+    <div class="pane" id="p-start">
+      <div style="display:flex;flex-direction:column;align-items:center;height:100%;justify-content:center;gap:2cqw">
+        <div class="sec" style="font-size:2.4cqw;margin:0">BEREIT?</div>
+        <div class="panel" style="display:grid;grid-template-columns:1fr 1fr;gap:3cqw;width:70%">
+          <div><div class="lbl">TEAMS</div><div style="font-size:1.3cqw;line-height:2"><span style="color:#e74c3c">●</span> Team Rot<br><span style="color:#3498db">●</span> Team Blau<br><span style="color:#2ecc71">●</span> Team Grün<br><span style="color:#f1c40f">●</span> Team Gelb</div></div>
+          <div><div class="lbl">FRAGENSET</div><div style="font-size:1.3cqw;line-height:2">ERGO Standard<br><span style="color:#9aa4d6">6 Kategorien · 30 Fragen</span><br><span style="color:#9aa4d6">Antworten: an</span></div></div>
+        </div>
+        <button class="btn pri" style="font-size:1.8cqw;padding:1.2cqw 4cqw">SPIEL STARTEN</button>
+        <div class="lbl" style="margin:0">Danach läuft das Studio-Intro und direkt das Jeopardy-Intro</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const s=document.getElementById('set'), ul=document.getElementById('ul');
+  function place(tab){ const sr=s.getBoundingClientRect(), r=tab.getBoundingClientRect(); ul.style.left=(r.left-sr.left)+'px'; ul.style.width=r.width+'px'; }
+  s.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{
+    s.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===t));
+    s.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+t.dataset.t));
+    place(t); }));
+  s.querySelectorAll('.th').forEach(c=>c.addEventListener('click',()=>{ s.querySelectorAll('.th').forEach(x=>{x.classList.toggle('act',x===c); const b=x.querySelector('.badge'); if(b) b.remove();});
+    const b=document.createElement('span'); b.className='badge'; b.textContent='AKTIV'; c.prepend(b); }));
+  const first=()=>place(s.querySelector('.tab.on'));
+  setTimeout(first,50); window.addEventListener('resize',first);
+})();
+</script>

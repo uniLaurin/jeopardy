@@ -1,0 +1,65 @@
+<style>
+  .tgrid.options, .tgrid { display:grid !important; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:16px; }
+  .tcard.option { padding:0; display:block; } .tcard { border-radius:10px; overflow:hidden; cursor:pointer; border:2px solid transparent; background:#151515; transition:border-color .15s; }
+  .tcard.selected { border-color:#DBAB51 !important; box-shadow:0 0 0 2px #DBAB51; }
+  .tb { padding:10px; font-family:"Arial Rounded MT Bold", Arial, sans-serif; }
+  .tg4 { display:grid; grid-template-columns:repeat(4,1fr); gap:5px; }
+  .tct { font-size:8px; letter-spacing:1px; text-align:center; padding:5px 0; color:#fff; }
+  .tcl { height:30px; display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:14px; text-shadow:1.5px 1.5px 0 #000;
+         transition: transform .18s cubic-bezier(.2,.8,.2,1), box-shadow .18s; }
+  .tcl.d { opacity:1; color:transparent !important; text-shadow:none; }
+  .tbar { display:flex; justify-content:space-around; margin-top:8px; padding:5px; font-size:9px; color:#fff; }
+  .tbar b { display:block; font-size:12px; }
+  .tq { margin-top:8px; height:54px; display:flex; align-items:center; justify-content:center; text-align:center; font-size:10px; color:#fff; text-transform:uppercase; padding:0 14px; position:relative; }
+  .tq small { position:absolute; bottom:4px; font-size:7px; letter-spacing:2px; }
+  .tinfo { padding:8px 12px 12px; }
+  .tinfo h3 { margin:0 0 2px; font-size:15px; }
+  .tinfo p { margin:0; font-size:12px; opacity:.75; }
+  .tag { display:inline-block; font-size:10px; padding:1px 6px; border-radius:8px; margin-left:6px; vertical-align:middle; }
+  .tag.old { background:#333; color:#bbb; } .tag.new { background:#DBAB51; color:#222; }
+</style>
+
+<h2>Farbvarianten im Studio-Look</h2>
+<p class="subtitle">Alle mit derselben Form (plastische Kacheln, Licht in der Mitte, Akzentlinie unter den Kategorien), nur die Farben sind anders. Die oberen 4 sind deine bestehenden Themes, umgesetzt im neuen Stil, darunter 6 neue Vorschläge. Hover über die Felder zeigt den Effekt. <b>Klick die an, die du im Spiel haben willst</b> (Mehrfachauswahl).</p>
+
+<div class="tgrid" id="tg"></div>
+
+<script>
+(function(){
+  const T=[
+    ["classic","Classic Jeopardy","Das TV-Original: Blau und Gold",0,{bgC:"#1a22d8",bgM:"#060CE9",bgE:"#03066b",tT:"#0a12f5",tB:"#0508b0",edge:"#020450",acc:"#DBAB51",cat:"#0a10b8",dim:"#03055a"}],
+    ["modern_dark","Modern Dark","Navy mit Neon-Cyan",0,{bgC:"#1a1a44",bgM:"#0A0A1A",bgE:"#040410",tT:"#1c1c52",tB:"#111136",edge:"#05050f",acc:"#00D4FF",cat:"#121238",dim:"#0b0b20"}],
+    ["minimal_clean","Minimal Clean","Dunkelblau mit warmem Amber",0,{bgC:"#2c2c4a",bgM:"#1A1A2E",bgE:"#0e0e1a",tT:"#2e2e4c",tB:"#202036",edge:"#0c0c16",acc:"#FFAA00",cat:"#22223A",dim:"#151524"}],
+    ["emerald","Emerald Luxury","Anthrazit mit Smaragd",0,{bgC:"#1d3b2c",bgM:"#0D1B14",bgE:"#050c08",tT:"#1f4234",tB:"#142b22",edge:"#050a07",acc:"#10B981",cat:"#18322A",dim:"#0b1711"}],
+    ["bordeaux","Bordeaux Gala","Weinrot und Gold, edel für Abendveranstaltungen",1,{bgC:"#8a1c33",bgM:"#5a0f1e",bgE:"#24050c",tT:"#9a2238",tB:"#64101f",edge:"#2a050c",acc:"#E3B860",cat:"#6e1426",dim:"#33070f"}],
+    ["royal","Royal Purple","Königsviolett und Gold, festlich",1,{bgC:"#5a32d0",bgM:"#33178a",bgE:"#12063a",tT:"#5f34dc",tB:"#3a1a9e",edge:"#14063f",acc:"#F2C14E",cat:"#3f1fa0",dim:"#1d0b52"}],
+    ["ocean","Ocean Teal","Petrol und Sonnengelb, frisch",1,{bgC:"#0e86a6",bgM:"#065a70",bgE:"#021c26",tT:"#0d8aa8",tB:"#076078",edge:"#02232e",acc:"#FFD166",cat:"#086a84",dim:"#03303d"}],
+    ["silver","Midnight Silver","Graphit und Silber, schlicht und modern",1,{bgC:"#34445e",bgM:"#1b2433",bgE:"#080b11",tT:"#3a4a66",tB:"#243044",edge:"#0a0d14",acc:"#DDE3EC",cat:"#2a374e",dim:"#121823"}],
+    ["arcade","Neon Arcade","Tiefviolett und Pink, Gaming-Look",1,{bgC:"#3a0a7a",bgM:"#1a0440",bgE:"#06000f",tT:"#3c0d80",tB:"#250656",edge:"#0a0118",acc:"#FF3EA5",cat:"#2c0866",dim:"#12022a"}],
+    ["sunset","Sunset Coral","Nachtblau und Koralle, warm",1,{bgC:"#3c2a70",bgM:"#22184a",bgE:"#0c0820",tT:"#40307a",tB:"#2a1f56",edge:"#0e0924",acc:"#FF7A59",cat:"#312463",dim:"#171032"}],
+  ];
+  const cats=["GESCH.","SPORT","FIRMA","MUSIK"];
+  const tg=document.getElementById('tg');
+  T.forEach(([key,label,desc,isNew,c])=>{
+    const card=document.createElement('div'); card.className='tcard option'; card.dataset.choice=key; card.style.display='block'; card.style.padding='0';
+    const tile=`background:linear-gradient(${c.tT},${c.tB});color:${c.acc};box-shadow:inset 0 2px 0 rgba(255,255,255,.22),inset 0 -2px 0 rgba(0,0,0,.35),0 2px 0 ${c.edge};`;
+    let g='<div class="tg4">'; cats.forEach(n=>g+=`<div class="tct" style="background:${c.cat};border-bottom:2px solid ${c.acc}">${n}</div>`);
+    [100,200,300].forEach((v,r)=>cats.forEach((_,i)=>{ const d=(r===0&&i===2)||(r===1&&i===1);
+      g+=`<div class="tcl${d?' d':''}" style="${d?`background:${c.dim};box-shadow:inset 0 0 0 1px ${c.cat};`:tile}" data-acc="${c.acc}" data-edge="${c.edge}">${v}</div>`; }));
+    g+='</div>';
+    card.innerHTML=`<div class="tb" style="background:radial-gradient(ellipse at 50% 40%,${c.bgC} 0%,${c.bgM} 45%,${c.bgE} 100%)">${g}
+      <div class="tbar" style="background:${c.bgE};border-top:2px solid ${c.acc}"><div>Team Rot<b>400</b></div><div>Team Blau<b>200</b></div><div>Team Grün<b>0</b></div></div>
+      <div class="tq" style="${tile}color:#fff">In welchem Jahr fiel die Berliner Mauer?<small style="color:${c.acc}">GESCHICHTE · 200</small></div></div>
+      <div class="tinfo"><h3>${label}<span class="tag ${isNew?'new':'old'}">${isNew?'neu':'bestehend'}</span></h3><p>${desc}</p></div>`;
+    card.addEventListener('click',()=>{ toggleSelect(card); });
+    tg.appendChild(card);
+  });
+  tg.setAttribute('data-multiselect','');
+  tg.classList.add('options');
+  tg.querySelectorAll('.tcl:not(.d)').forEach(el=>{
+    const bs=el.style.boxShadow;
+    el.addEventListener('mouseenter',()=>{ el.style.transform='translateY(-2px)'; el.style.boxShadow=bs+`,0 0 0 2px ${el.dataset.acc}`; });
+    el.addEventListener('mouseleave',()=>{ el.style.transform=''; el.style.boxShadow=bs; });
+  });
+})();
+</script>
