@@ -21,6 +21,7 @@ import resources as r
 r.apply_theme(r.load_current_theme())
 
 import scene
+import studio_intro
 import startscreen
 import settings
 import intro
@@ -46,13 +47,20 @@ def main():
     # 3. Frisches Spiel: Punkte + verbleibende Fragen zurücksetzen
     r.reset_game_state()
 
-    # 4. Intro → Board → Ergebnisse
-    intro.run()
+    # 4. Die Show in einem Fenster: Studio-Intro → Jeopardy-Intro → Board → Ergebnisse
     app = scene.App()
 
-    board = game.BoardScene(
-        app, on_done=lambda: app.show(scores.ScoresScene(app, on_done=app.quit)))
-    app.run(board)
+    def show_board():
+        app.show(game.BoardScene(app, on_done=show_scores))
+
+    def show_scores():
+        app.show(scores.ScoresScene(app, on_done=app.quit))
+
+    def show_intro():
+        # ohne Shutter: der letzte Punkt des Studio-Intros wird zum Gold-Streif
+        app.show(intro.JeopardyIntroScene(app, on_done=show_board), transition=False)
+
+    app.run(studio_intro.StudioIntroScene(app, on_done=show_intro))
 
 
 if __name__ == "__main__":

@@ -420,3 +420,52 @@ def test_studio_intro_ends_by_itself():
     app.anim.advance(8)
     assert done == [1]
     app.quit()
+
+
+# ---------------------------------------------------------------------------
+# Task 9: Jeopardy-Intro
+# ---------------------------------------------------------------------------
+
+def test_team_slot_ms():
+    import intro
+    assert [intro.team_slot_ms(n) for n in (2, 4, 5, 10)] == [1300, 1300, 1040, 600]
+
+
+def _intro_app(n):
+    import intro, scene
+    r.load_question_set("ergo_default.json")
+    r.teams = [{"name": f"Team mit langem Namen {i}", "color": r.TEAM_PALETTE[i]} for i in range(n)]
+    app = scene.App(fullscreen=False, size=(1280, 800))
+    app.root.withdraw()
+    done = []
+    s = intro.JeopardyIntroScene(app, on_done=lambda: done.append(1))
+    app.show(s, transition=False)
+    return app, s, done
+
+
+def test_ten_team_row_fits_width():
+    app, s, _ = _intro_app(10)
+    app.anim.advance(30)
+    items = app.canvas.find_withtag(s.tag + "-teamrow")
+    assert len(items) >= 10
+    for item in items:
+        x1, _, x2, _ = app.canvas.bbox(item)
+        assert 0 <= x1 and x2 <= 1280
+    app.quit()
+
+
+def test_intro_enter_and_escape_finish():
+    import intro
+    app, s, done = _intro_app(4)
+    app.anim.advance(2)
+    s.on_key(type("E", (), {"char": "", "keysym": "Escape"})())
+    s.on_key(type("E", (), {"char": "\r", "keysym": "Return"})())
+    assert done == [1] and intro.skipped
+    app.quit()
+
+
+def test_intro_other_keys_do_nothing():
+    app, s, done = _intro_app(3)
+    s.on_key(type("E", (), {"char": "x", "keysym": "x"})())
+    assert done == []
+    app.quit()
