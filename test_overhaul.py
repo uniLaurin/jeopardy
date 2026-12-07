@@ -98,3 +98,21 @@ def test_apply_theme_sets_studio_slots_and_keeps_legacy():
     assert r.ACCENT == "#E3B860" and r.GOLD == "#E3B860" and r.BG_MID == "#5a0f1e"
     r.apply_theme("classic")
     assert r.BLUE == "#060CE9" and r.TILE_TOP == "#0a12f5"
+
+
+# ---------------------------------------------------------------------------
+# Task 3: Zeichenhelfer
+# ---------------------------------------------------------------------------
+
+def test_draw_tile_and_background_are_tagged():
+    import studio_draw as sd
+    root = tk.Tk()
+    root.withdraw()
+    c = tk.Canvas(root, width=400, height=300)
+    ids = sd.radial_background(c, 400, 300, "bg")
+    sd.draw_tile(c, 10, 10, 100, 60, "t1")
+    assert len(ids) == 40 and set(ids) == set(c.find_withtag("bg"))
+    assert len(c.find_withtag("t1")) >= 8 + 3
+    sd.recolor_background(c, ids, 0.0)
+    assert c.itemcget(ids[0], "fill").lower() == "#000000"
+    root.destroy()
