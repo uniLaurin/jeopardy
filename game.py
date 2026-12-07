@@ -410,6 +410,7 @@ class BoardScene(Scene):
             self.card["opening"] = False
             self.card["lifted"] = False
             self.card["scale_x"] = 1.0
+            self.card["rect"] = (0, 0, self.app.w, self.app.h)
             if self.card["face"] != "question":
                 self.card["face"] = "question"
                 self.card["text_t"] = 1.0

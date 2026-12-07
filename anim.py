@@ -159,7 +159,18 @@ class Animator:
             except tk.TclError:
                 # Widget/Canvas wurde zerstört während die Animation lief
                 t.done = True
+            except Exception:
+                # fehlerhafte Animation beenden, Fehler melden, Rest weiterlaufen lassen
+                t.done = True
+                self._report_error()
         self._tweens = [t for t in self._tweens if not t.done]
+
+    def _report_error(self):
+        import sys
+        if self.root is not None:
+            self.root.report_callback_exception(*sys.exc_info())
+        else:
+            raise
 
     def advance(self, seconds, steps=50):
         """Nur für Tests: verschiebt die Zeit schrittweise und tickt jedes Mal."""
@@ -198,10 +209,14 @@ class Animator:
     def _loop(self):
         if not self._running:
             return
-        self.tick()
-        if self._fps_debug:
-            self._report_fps()
-        self._schedule()
+        try:
+            self.tick()
+        finally:
+            # auch bei einem Fehler in einem Callback weitertakten — sonst
+            # friert die ganze Show ein
+            if self._fps_debug:
+                self._report_fps()
+            self._schedule()
 
     def _report_fps(self):
         now = time.perf_counter()

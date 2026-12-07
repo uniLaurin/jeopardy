@@ -52,6 +52,10 @@ def _rebind_colors():
 
 _rebind_colors()
 
+# Editor-Zustand, der einen Theme-Wechsel überlebt: _select_theme() legt ihn ab,
+# enter() der neu aufgebauten Szene stellt ihn wieder her.
+_carry = None
+
 
 # ---------------------------------------------------------------------------
 # Hover / Focus helpers
@@ -165,15 +169,51 @@ class SettingsScene(Scene):
         self._build_design_tab()
         self._build_start_tab()
 
-        # Initiale Daten laden
-        self._refresh_set_listbox()
+        # Initiale Daten laden — nach einem Theme-Wechsel stattdessen den alten
+        # Editor-Zustand übernehmen (Fragefelder nur einmal bauen)
+        global _carry
+        carry, _carry = _carry, None
+        self._refresh_set_listbox(load_first=not self._carry_usable(carry))
         self._update_key_info()
 
         # Alle neuen Top-Level-Widgets gehören der Szene (exit() zerstört sie)
         self.widgets.extend(w for w in self.root.winfo_children() if w not in before)
 
-        # Startzustand: TEAMS-Tab zeigen
-        self._switch_tab("teams", animate=False)
+        start_tab = "teams"
+        if carry is not None:
+            if self._carry_usable(carry):
+                self._restore_editor(carry)
+            start_tab = carry["tab"]
+
+        self._switch_tab(start_tab, animate=False)
+
+    @staticmethod
+    def _carry_usable(carry):
+        if carry is None or carry["editor_data"] is None:
+            return False
+        return carry["filename"] in {fn for fn, _ in r.list_question_sets()}
+
+    def _restore_editor(self, carry):
+        """Stellt den Editor-Zustand aus einer früheren Szene wieder her."""
+        files = [fn for fn, _ in self._sets]
+        if carry["filename"] in files:
+            idx = files.index(carry["filename"])
+            self.set_listbox.selection_clear(0, tk.END)
+            self.set_listbox.selection_set(idx)
+            self.editor_data = carry["editor_data"]
+            self.editor_filename = carry["filename"]
+            self.current_cat_index = -1
+            self.set_name_entry.delete(0, tk.END)
+            self.set_name_entry.insert(0, carry["set_name"])
+            self.values_entry.delete(0, tk.END)
+            self.values_entry.insert(0, carry["values"])
+            self._refresh_cat_listbox()
+            cat = carry["cat_index"]
+            if 0 <= cat < len(self.editor_data.get("categories", [])):
+                self.cat_listbox.selection_clear(0, tk.END)
+                self.cat_listbox.selection_set(cat)
+                self._show_category(cat)
+            self.show_answers_var.set(carry["show_answers"])
 
     def on_key(self, event):
         if event.keysym == "Escape":
@@ -613,12 +653,12 @@ class SettingsScene(Scene):
         self.q_frame.place(x=q_x, y=ed_y,
                            width=self._q_frame_w, height=q_frame_h)
 
-    def _refresh_set_listbox(self):
+    def _refresh_set_listbox(self, load_first=True):
         self.set_listbox.delete(0, tk.END)
         self._sets = r.list_question_sets()
         for filename, display_name in self._sets:
             self.set_listbox.insert(tk.END, display_name)
-        if self._sets:
+        if self._sets and load_first:
             self.set_listbox.selection_set(0)
             self._load_set_into_editor(self._sets[0][0])
 
@@ -954,8 +994,15 @@ class SettingsScene(Scene):
         Wechsel. main.py baut daraufhin eine neue SettingsScene auf."""
         if name == r.current_theme_name:
             return
+        global _carry
         self._read_teams_from_ui()
         self._save_current_questions()
+        _carry = {
+            "editor_data": self.editor_data, "filename": self.editor_filename,
+            "cat_index": self.current_cat_index, "set_name": self.set_name_entry.get(),
+            "values": self.values_entry.get(), "show_answers": self.show_answers_var.get(),
+            "tab": self.current_tab,
+        }
         r.apply_theme(name)
         r.save_current_theme(name)
         # erst nach dem Klick-Handler umbauen (das Widget wird dabei zerstört)

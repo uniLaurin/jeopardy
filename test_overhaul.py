@@ -635,3 +635,89 @@ def test_team_color_swatch_hover_leave_has_no_error():
     s._swatch_hover(lbl, False)      # warf vorher TclError: unknown color name ""
     assert int(lbl.cget("highlightthickness")) == 0
     app.quit()
+
+
+# ---------------------------------------------------------------------------
+# Final-Review-Fixes
+# ---------------------------------------------------------------------------
+
+def test_key_during_opening_snaps_card_to_fullscreen():
+    app, b = _board(4)
+    r.answers[0][0] = "Antwort"
+    r.show_answers = True
+    b.open_card(0, 0)
+    app.anim.advance(0.2, steps=10)         # mitten im Anheben
+    b.on_key(_key("1"))                     # Team 1 → Punkte, dann Antwort
+    app.anim.advance(1.5)
+    assert b.card["face"] == "answer"
+    assert b.card["rect"] == (0, 0, app.w, app.h)
+    r.show_answers = False
+    app.quit()
+
+
+def test_theme_change_keeps_unsaved_questions(tmp_path, monkeypatch):
+    import settings
+    monkeypatch.setattr(r, "_theme_config_path", lambda: str(tmp_path / "theme.json"))
+    holder = {}
+
+    def rebuild():
+        new = settings.SettingsScene(app, lambda: None, lambda: None, rebuild)
+        app.show(new, transition=False)
+        holder["s"] = new
+
+    app, s = _settings(on_theme=rebuild)
+    s._switch_tab("fragenset")
+    s.set_name_entry.delete(0, "end"); s.set_name_entry.insert(0, "Mein Set")
+    q, a = s.question_entries[0]
+    q.delete(0, "end"); q.insert(0, "Neue Frage?")
+    s._select_theme("ocean")
+    app.root.update()
+    n = holder["s"]
+    assert n is not s
+    assert n.set_name_entry.get() == "Mein Set"
+    assert n.question_entries[0][0].get() == "Neue Frage?"
+    app.quit()
+    r.apply_theme("classic")
+
+
+def test_intro_big_team_names_fit_width():
+    """Während der große Teamname steht (eingefahren, noch nicht verkleinert),
+    liegt er komplett im Bild."""
+    import intro, scene
+    r.load_question_set("ergo_default.json")
+    long_name = "Die unglaublich schnellen Füchse aus dem Norden"
+    r.teams = [{"name": long_name, "color": "#ff0000"} for _ in range(2)]
+    app = scene.App(fullscreen=False, size=(1280, 800))
+    app.root.withdraw()
+    s = intro.JeopardyIntroScene(app, on_done=lambda: None)
+    app.show(s, transition=False)
+    t_stand = intro.TEAMS_START_MS + 0.55 * s.per          # zwischen p_in=1 und p_out
+    app.anim.advance(t_stand / 1000, steps=int(t_stand / 16))
+    big = [i for i in app.canvas.find_withtag(s.tag + "-dyn")
+           if app.canvas.type(i) == "text" and app.canvas.itemcget(i, "text") == s.slots[0]["big"]]
+    assert big, "großer Teamname nicht gefunden"
+    assert s.slots[0]["big"] != long_name.upper()        # wurde gekürzt
+    for item in big:
+        x1, _, x2, _ = app.canvas.bbox(item)
+        assert x1 >= 0 and x2 <= 1280, (x1, x2)
+    app.quit()
+
+
+def test_animator_keeps_running_after_callback_error():
+    import scene
+    app = scene.App(fullscreen=False, size=(400, 300))
+    app.root.withdraw()
+    errors, ticks = [], []
+    app.root.report_callback_exception = lambda *a: errors.append(a[1])
+
+    def boom(p):
+        raise ValueError("kaputt")
+
+    app.anim.tween(50, boom)
+    app.anim.tween(100000, lambda p: ticks.append(p))
+    app.anim._loop()
+    n = len(ticks)
+    app.anim._loop()                       # Loop muss weiterlaufen
+    assert len(ticks) > n and app.anim._after_id is not None
+    assert any(isinstance(e, ValueError) for e in errors)
+    app.quit()

@@ -90,7 +90,8 @@ class JeopardyIntroScene(Scene):
             name = _truncate(team["name"], font, col_w - dot - 0.8 * u - 10)
             text_w = font.measure(name)
             start = x0 + (col_w - (dot + 0.8 * u + text_w)) / 2
-            self.slots.append({"x": start, "y": y, "dot": dot, "name": name,
+            big = _truncate(team["name"].upper(), self._font(8 * u), 0.9 * W)
+            self.slots.append({"x": start, "y": y, "dot": dot, "name": name, "big": big,
                                "size": size, "color": team["color"]})
 
     # ------------------------------------------------------------------
@@ -158,9 +159,9 @@ class JeopardyIntroScene(Scene):
                 size = 8 * u * anim.lerp(1.0, 0.25, p_out)
                 col = anim.blend(bg_mid, slot["color"], p_in * (1 - p_out))
                 font = (r.FONT, -max(1, int(size)), "bold")
-                c.create_text(x + 0.4 * u, y + 0.4 * u, text=r.teams[i]["name"].upper(), font=font,
+                c.create_text(x + 0.4 * u, y + 0.4 * u, text=slot["big"], font=font,
                               fill=anim.blend(bg_mid, "#000000", p_in * (1 - p_out)), tags=tags)
-                c.create_text(x, y, text=r.teams[i]["name"].upper(), font=font, fill=col, tags=tags)
+                c.create_text(x, y, text=slot["big"], font=font, fill=col, tags=tags)
             sp = _prog(t, t0 + 1.05 * self.per, t0 + 1.05 * self.per + 300)
             if sp > 0:
                 rowtags = tags + (f"{self.tag}-teamrow",)
