@@ -1,0 +1,77 @@
+"""Tests für den Overhaul: Animations-Engine, Themes, Szenen und neue Screens."""
+
+import tkinter as tk
+
+import anim
+
+
+# ---------------------------------------------------------------------------
+# Task 1: Animations-Engine
+# ---------------------------------------------------------------------------
+
+def test_easings_hit_endpoints():
+    for f in (anim.linear, anim.ease_out_cubic, anim.ease_in_cubic,
+              anim.ease_in_out_cubic, anim.ease_out_back):
+        assert abs(f(0.0)) < 1e-9 and abs(f(1.0) - 1.0) < 1e-9
+
+
+def test_blend_clamps_and_interpolates():
+    assert anim.blend("#000000", "#ffffff", 0.5) == "#808080"
+    assert anim.blend("#102030", "#ffffff", -1) == "#102030"
+    assert anim.blend("#102030", "#ffffff", 2) == "#ffffff"
+
+
+class FakeClock:
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+
+def test_tween_is_time_based_and_finishes_exactly_once():
+    clk = FakeClock()
+    a = anim.Animator(clock=clk)
+    seen, done = [], []
+    a.tween(1000, seen.append, easing=anim.linear, on_done=lambda: done.append(1))
+    clk.t = 0.5
+    a.tick()
+    clk.t = 5.0
+    a.tick()
+    a.tick()
+    assert seen[0] == 0.5 and seen[-1] == 1.0 and done == [1]
+
+
+def test_delay_and_cancel():
+    clk = FakeClock()
+    a = anim.Animator(clock=clk)
+    seen = []
+    t = a.tween(100, seen.append, delay_ms=200)
+    clk.t = 0.1
+    a.tick()
+    assert seen == []
+    t.cancel()
+    clk.t = 1.0
+    a.tick()
+    assert seen == [] and t.done
+
+
+def test_advance_runs_chained_tweens():
+    a = anim.Animator()
+    seen = []
+    a.tween(300, lambda p: None, on_done=lambda: a.tween(300, seen.append))
+    a.advance(5)
+    assert seen and seen[-1] == 1.0
+
+
+def test_callback_tclerror_cancels_tween_silently():
+    clk = FakeClock()
+    a = anim.Animator(clock=clk)
+
+    def boom(p):
+        raise tk.TclError("invalid command name")
+
+    t = a.tween(100, boom)
+    clk.t = 0.05
+    a.tick()
+    assert t.done
