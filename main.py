@@ -36,12 +36,21 @@ def main():
     r.load_question_set("ergo_default.json")
 
     # 1. Startscreen (Escape beendet sofort)
-    startscreen.run()
-    if startscreen.quit_app:
+    choice = {"value": "quit"}
+    start_app = scene.App()
+
+    def choose(value):
+        choice["value"] = value
+        start_app.quit()
+
+    start_app.run(startscreen.StartScene(start_app, on_start=lambda: choose("start"),
+                                         on_settings=lambda: choose("settings"),
+                                         on_quit=lambda: choose("quit")))
+    if choice["value"] == "quit":
         sys.exit(0)
 
-    # 2. Settings nur, wenn im Startscreen 'S' gedrückt wurde
-    if startscreen.show_settings:
+    # 2. Settings nur, wenn im Startscreen 'S' gedrückt wurde (Übergang bis Task 11)
+    if choice["value"] == "settings":
         settings.run()
 
     # 3. Frisches Spiel: Punkte + verbleibende Fragen zurücksetzen

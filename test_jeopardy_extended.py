@@ -3,7 +3,6 @@ Extended test suite — covers bugs found by logical code review and additional
 edge cases not covered by test_jeopardy.py.
 
 Areas covered:
-    - startscreen module-level flag reset and animation chain integrity
     - LButton.set_text wrapping logic and separator handling
     - keyboard_input team key parsing
     - settings._parse_values input parsing edge cases
@@ -25,57 +24,6 @@ from unittest.mock import MagicMock, patch
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import resources as r
-
-
-# ===========================================================================
-# Startscreen module-level state and animation chain
-# ===========================================================================
-
-class TestStartscreenState(unittest.TestCase):
-    """Test startscreen module-level flags."""
-
-    def test_initial_show_settings_is_false(self):
-        import startscreen
-        # Module-level default
-        startscreen.show_settings = False
-        self.assertFalse(startscreen.show_settings)
-
-    def test_initial_quit_app_is_false(self):
-        import startscreen
-        startscreen.quit_app = False
-        self.assertFalse(startscreen.quit_app)
-
-    def test_run_resets_flags(self):
-        """run() must reset both flags so stale state from a previous
-        invocation doesn't leak through."""
-        import startscreen
-        startscreen.show_settings = True
-        startscreen.quit_app = True
-
-        # Simulate the reset that run() performs (without launching mainloop)
-        # We can't actually run() in a unit test, so we test the reset block
-        # by importing the source.
-        with open(os.path.join(os.path.dirname(__file__), "startscreen.py")) as f:
-            src = f.read()
-        self.assertIn("show_settings = False", src)
-        self.assertIn("quit_app = False", src)
-
-    def test_animate_title_called_in_init(self):
-        """REGRESSION: a previous edit accidentally orphaned the
-        self.animate_title() call after _quit() with bad indentation, so
-        the animation chain never started. Verify it's still in __init__."""
-        import startscreen
-        import inspect
-        src = inspect.getsource(startscreen.StartScreen.__init__)
-        self.assertIn('self.animate_title("JEOPARDY!", 0)', src)
-
-    def test_choose_method_exists(self):
-        import startscreen
-        self.assertTrue(hasattr(startscreen.StartScreen, "_choose"))
-
-    def test_quit_method_exists(self):
-        import startscreen
-        self.assertTrue(hasattr(startscreen.StartScreen, "_quit"))
 
 
 # ===========================================================================
@@ -429,7 +377,7 @@ class TestMainFlowBranching(unittest.TestCase):
         import inspect
         import main
         src = inspect.getsource(main.main)
-        self.assertIn("quit_app", src)
+        self.assertIn('"quit"', src)
         self.assertIn("sys.exit", src)
 
     def test_main_branches_on_show_settings(self):
@@ -437,7 +385,7 @@ class TestMainFlowBranching(unittest.TestCase):
         import inspect
         import main
         src = inspect.getsource(main.main)
-        self.assertIn("show_settings", src)
+        self.assertIn('"settings"', src)
         self.assertIn("settings.run()", src)
         self.assertIn("load_question_set", src)
 
@@ -453,7 +401,7 @@ class TestMainFlowBranching(unittest.TestCase):
         import inspect
         import main
         src = inspect.getsource(main.main)
-        i_start = src.find("startscreen.run()")
+        i_start = src.find("startscreen.StartScene")
         i_ensure = src.find("ensure_default_questionset")
         i_reset = src.find("reset_game_state")
         i_game = src.find("game.BoardScene")

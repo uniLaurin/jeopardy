@@ -469,3 +469,67 @@ def test_intro_other_keys_do_nothing():
     s.on_key(type("E", (), {"char": "x", "keysym": "x"})())
     assert done == []
     app.quit()
+
+
+# ---------------------------------------------------------------------------
+# Task 10: Startscreen, StudioButton, Theme-Vorschau
+# ---------------------------------------------------------------------------
+
+def test_start_scene_routes_keys():
+    import startscreen, scene
+    calls = []
+    app = scene.App(fullscreen=False, size=(1280, 720))
+    app.root.withdraw()
+    for ch, ks in (("\r", "Return"), ("s", "s"), ("", "Escape"), ("x", "x")):
+        s = startscreen.StartScene(app, lambda: calls.append("start"),
+                                   lambda: calls.append("settings"), lambda: calls.append("quit"))
+        app.show(s, transition=False)
+        s.on_key(type("E", (), {"char": ch, "keysym": ks})())
+    assert calls == ["start", "settings", "quit"]
+    s = startscreen.StartScene(app, lambda: calls.append("start"), None, None)
+    app.show(s, transition=False)
+    s.on_key(type("E", (), {"char": "\r", "keysym": "Return"})())
+    s.on_key(type("E", (), {"char": "\r", "keysym": "Return"})())
+    assert calls.count("start") == 2      # zweites Enter derselben Szene ignoriert
+    app.quit()
+
+
+def test_start_scene_shows_set_name():
+    import startscreen, scene
+    r.load_question_set("ergo_default.json")
+    app = scene.App(fullscreen=False, size=(1280, 720))
+    app.root.withdraw()
+    s = startscreen.StartScene(app, lambda: None, lambda: None, lambda: None)
+    app.show(s, transition=False)
+    texts = [app.canvas.itemcget(i, "text") for i in app.canvas.find_withtag(s.tag)
+             if app.canvas.type(i) == "text"]
+    assert any(r.current_set_name in t for t in texts)
+    app.quit()
+
+
+def test_theme_preview_stays_inside_box():
+    import studio_draw as sd, scene
+    app = scene.App(fullscreen=False, size=(800, 600))
+    app.root.withdraw()
+    for k in r.THEME_ORDER:
+        sd.draw_theme_preview(app.canvas, 50, 40, 240, 200, r.THEMES[k], "pv")
+        x1, y1, x2, y2 = app.canvas.bbox("pv")
+        assert x1 >= 49 and y1 >= 39 and x2 <= 290 + 4 and y2 <= 240 + 4
+        app.canvas.delete("pv")
+    app.quit()
+
+
+def test_studio_button_calls_command_on_release():
+    import studio_draw as sd
+    root = tk.Tk()
+    root.withdraw()
+    calls = []
+    b = sd.StudioButton(root, "OK", lambda: calls.append(1), kind="primary")
+    b.event_generate("<ButtonPress-1>", x=5, y=5)
+    assert calls == []
+    b._release(None)
+    assert calls == [1]
+    t = sd.StudioButton(root, "TAB", lambda: None, kind="tab")
+    t.set_active(True)
+    assert t.active
+    root.destroy()

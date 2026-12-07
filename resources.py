@@ -554,6 +554,9 @@ def list_question_sets():
     return result
 
 
+current_set_name = ""   # Anzeigename des zuletzt geladenen Fragensets
+
+
 def load_question_set(filename):
     """Lädt ein Fragenset aus JSON und befüllt den Modul-State.
 
@@ -562,9 +565,11 @@ def load_question_set(filename):
     `show_answers=False`.
     """
     global categories, values, questions, answers, show_answers, to_be_switched_int
+    global current_set_name
     path = os.path.join(get_questionsets_dir(), filename)
     with open(path, "r", encoding="utf-8") as f:
         data = json.load(f)
+    current_set_name = data.get("name", filename)
     values = data["values"]
     categories = [cat["name"] for cat in data["categories"]]
     questions = []

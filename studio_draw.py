@@ -9,6 +9,8 @@ Der tkinter-Canvas kennt weder Verläufe noch Alpha. Deshalb:
 Alle Farben kommen aus den Studio-Slots in `resources.py`.
 """
 
+import tkinter as tk
+
 import resources as r
 from anim import blend
 
@@ -92,3 +94,139 @@ def shadow_text(canvas, x, y, text, font, fill, tag, offset=2, shadow="#000000",
                              fill=shadow, tags=(tag,), **kw)
     tid = canvas.create_text(x, y, text=text, font=font, fill=fill, tags=(tag,), **kw)
     return sid, tid
+
+
+# ---------------------------------------------------------------------------
+# Theme-Mini-Vorschau (DESIGN-Tab)
+# ---------------------------------------------------------------------------
+
+def draw_theme_preview(canvas, x, y, w, h, theme, tag):
+    """Mini-Board (4×3, zwei Felder beantwortet), Score-Leiste und offene Frage.
+
+    Farben kommen ausschließlich aus `theme` (nicht aus r.*). Alles bleibt in
+    (x, y, x+w, y+h) — der Hintergrund ist deshalb aus verschachtelten
+    Rechtecken statt aus Ovalen.
+    """
+    t = theme
+    tags = (tag,)
+    rings = 14
+    for i in range(rings):
+        f = 1 - i / rings
+        col = blend(t["BG_MID"], t["BG_EDGE"], (f - 0.45) / 0.55) if f >= 0.45 \
+            else blend(t["BG_CENTER"], t["BG_MID"], f / 0.45)
+        ix, iy = (1 - f) * w / 2, (1 - f) * h / 2
+        canvas.create_rectangle(x + ix, y + iy, x + w - ix, y + h - iy, fill=col,
+                                outline="", tags=tags)
+    pad = 0.04 * w
+    gx = x + pad
+    gw = w - 2 * pad
+    gap = 0.015 * w
+    col_w = (gw - 3 * gap) / 4
+    yy = y + 0.04 * h
+    cat_h, tile_h, vgap = 0.08 * h, 0.12 * h, 0.022 * h
+    small = -max(6, int(cat_h * 0.42))
+    for i, name in enumerate(("GESCH.", "SPORT", "FIRMA", "MUSIK")):
+        cx = gx + i * (col_w + gap)
+        canvas.create_rectangle(cx, yy, cx + col_w, yy + cat_h, fill=t["CAT_BG"],
+                                outline="", tags=tags)
+        canvas.create_rectangle(cx, yy + cat_h - 2, cx + col_w, yy + cat_h,
+                                fill=t["ACCENT"], outline="", tags=tags)
+        canvas.create_text(cx + col_w / 2, yy + cat_h / 2, text=name, fill="#ffffff",
+                           font=(r.FONT, small), tags=tags)
+    yy += cat_h + vgap
+    answered = {(0, 2), (1, 1)}
+    for row, value in enumerate((100, 200, 300)):
+        for i in range(4):
+            cx = gx + i * (col_w + gap)
+            if (row, i) in answered:
+                canvas.create_rectangle(cx, yy, cx + col_w, yy + tile_h, fill=t["DIM"],
+                                        outline=t["CAT_BG"], tags=tags)
+            else:
+                draw_tile(canvas, cx, yy, col_w, tile_h, tag, top=t["TILE_TOP"],
+                          bottom=t["TILE_BOTTOM"], edge=t["TILE_EDGE"], bands=4)
+                shadow_text(canvas, cx + col_w / 2, yy + tile_h / 2, str(value),
+                            (r.FONT, -max(7, int(tile_h * 0.45)), "bold"), t["ACCENT"], tag,
+                            offset=1)
+        yy += tile_h + vgap
+    bar_h = 0.09 * h
+    canvas.create_rectangle(gx, yy, gx + gw, yy + bar_h, fill=t["BG_EDGE"], outline="",
+                            tags=tags)
+    canvas.create_line(gx, yy, gx + gw, yy, fill=t["ACCENT"], width=2, tags=tags)
+    for i, (name, pts) in enumerate((("Rot", 400), ("Blau", 200), ("Grün", 0))):
+        cx = gx + gw * (i + 0.5) / 3
+        canvas.create_text(cx, yy + bar_h / 2, text=f"{name} {pts}", fill="#ffffff",
+                           font=(r.FONT, small), tags=tags)
+    yy += bar_h + vgap
+    q_h = y + h - 0.04 * h - yy
+    draw_tile(canvas, gx, yy, gw, q_h, tag, top=t["TILE_TOP"], bottom=t["TILE_BOTTOM"],
+              edge=t["TILE_EDGE"], bands=4)
+    canvas.create_text(gx + gw / 2, yy + q_h * 0.42, text="WANN FIEL DIE BERLINER MAUER?",
+                       fill="#ffffff", width=gw - 10, justify="center",
+                       font=(r.FONT, -max(7, int(q_h * 0.2)), "bold"), tags=tags)
+    canvas.create_text(gx + gw / 2, yy + q_h * 0.8, text="GESCHICHTE · 200",
+                       fill=t["ACCENT"], font=(r.FONT, small), tags=tags)
+
+
+# ---------------------------------------------------------------------------
+# StudioButton (für die Settings)
+# ---------------------------------------------------------------------------
+
+class StudioButton(tk.Canvas):
+    """Plastischer Button als kleiner Canvas: primary (gold), secondary (Kachel), tab."""
+
+    LIFT = 2
+
+    def __init__(self, parent, text, command, kind="secondary", width=120, height=36,
+                 font_size=14, bg=None):
+        super().__init__(parent, width=width, height=height + 4, highlightthickness=0,
+                         bg=bg or r.DIM, cursor="hand2")
+        self.text = text
+        self.command = command
+        self.kind = kind
+        self.bw, self.bh = width, height
+        self.font_size = font_size
+        self.active = False
+        self.hover = False
+        self.bind("<Enter>", lambda e: self._set_hover(True))
+        self.bind("<Leave>", lambda e: self._set_hover(False))
+        self.bind("<ButtonRelease-1>", self._release)
+        self._draw()
+
+    def _colors(self):
+        if self.kind == "primary":
+            acc = r.ACCENT
+            return (blend(acc, "#ffffff", 0.25), blend(acc, "#000000", 0.15),
+                    blend(acc, "#000000", 0.45), r.DIM)
+        if self.kind == "tab":
+            if self.active:
+                return (blend(r.TILE_TOP, "#ffffff", 0.08), r.TILE_TOP, r.TILE_EDGE, r.ACCENT)
+            fg = r.ACCENT if self.hover else r.LABEL_GRAY
+            return (r.TILE_BOTTOM, blend(r.TILE_BOTTOM, "#000000", 0.2), r.TILE_EDGE, fg)
+        return (r.TILE_TOP, r.TILE_BOTTOM, r.TILE_EDGE, r.ACCENT)
+
+    def _draw(self):
+        self.delete("all")
+        top, bottom, edge, fg = self._colors()
+        dy = 0 if self.hover else self.LIFT
+        draw_tile(self, 0, dy, self.bw, self.bh - 3, "btn", top=top, bottom=bottom, edge=edge,
+                  bands=5)
+        self.create_text(self.bw / 2, dy + (self.bh - 3) / 2, text=self.text, fill=fg,
+                         font=(r.FONT, self.font_size, "bold"), tags=("btn",))
+
+    def _set_hover(self, on):
+        self.hover = on
+        self._draw()
+
+    def set_active(self, active):
+        self.active = active
+        self._draw()
+
+    def set_text(self, text):
+        self.text = text
+        self._draw()
+
+    def _release(self, event):
+        if event is not None and not (0 <= event.x <= self.bw and 0 <= event.y <= self.bh + 4):
+            return
+        if self.command:
+            self.command()
