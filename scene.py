@@ -9,6 +9,7 @@ oben/unten zur Mitte, die Szene wird getauscht, die Balken öffnen sich wieder
 (je 150 ms). Echte Überblendung geht auf dem Canvas nicht (kein Alpha).
 """
 
+import time
 import tkinter as tk
 
 import anim
@@ -63,6 +64,35 @@ class Scene:
         return self.track(self.app.anim.call_later(delay_ms, fn))
 
 
+def settle_size(root, screen, timeout=5.0, stable_s=0.2, clock=time.perf_counter,
+                sleep=time.sleep):
+    """Wartet, bis das Vollbild-Fenster seine echte Größe hat, und gibt sie zurück.
+
+    macOS meldet bei MacBooks mit Notch per winfo_screenheight() die volle
+    Bildschirmhöhe, das Vollbild-Fenster ist aber um den Notch-Streifen
+    niedriger — würden wir für die Bildschirmhöhe zeichnen, wäre der untere
+    Rand abgeschnitten. Außerdem schaltet macOS den Vollbildmodus teils
+    verzögert. Fertig, sobald das Fenster mind. halb so groß wie der
+    Bildschirm ist und stable_s lang gleich bleibt; sonst nach timeout die
+    Bildschirmgröße.
+    """
+    sw, sh = screen
+    start = clock()
+    last, since = None, None
+    while clock() - start < timeout:
+        root.update()
+        size = (root.winfo_width(), root.winfo_height())
+        if size[0] >= sw / 2 and size[1] >= sh / 2:
+            if size != last:
+                last, since = size, clock()
+            elif clock() - since >= stable_s:
+                return size
+        else:
+            last = None
+        sleep(0.02)
+    return last or screen
+
+
 class App:
     """Das eine Fenster der Anwendung."""
 
@@ -73,11 +103,12 @@ class App:
         if size:
             self.w, self.h = size
             self.root.geometry(f"{self.w}x{self.h}")
-        else:
-            self.w = self.root.winfo_screenwidth()
-            self.h = self.root.winfo_screenheight()
         if fullscreen:
+            self.root.configure(bg="#000000")
             self.root.attributes("-fullscreen", True)
+        if not size:
+            screen = (self.root.winfo_screenwidth(), self.root.winfo_screenheight())
+            self.w, self.h = settle_size(self.root, screen) if fullscreen else screen
         self.root.configure(bg="#000000")
         self.canvas = tk.Canvas(self.root, width=self.w, height=self.h,
                                 bg="#000000", highlightthickness=0)

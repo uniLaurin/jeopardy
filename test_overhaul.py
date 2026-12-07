@@ -589,3 +589,49 @@ def test_studio_button_redraws_to_placed_size():
     root.update()
     assert (b.bw, b.bh) == (200, 46)
     root.destroy()
+
+
+# ---------------------------------------------------------------------------
+# Fix: echte Vollbild-Größe (MacBook mit Notch: Fenster kleiner als Bildschirm)
+# ---------------------------------------------------------------------------
+
+class _FakeRoot:
+    """Liefert pro update() die nächste Fenstergröße aus einer Liste."""
+    def __init__(self, sizes):
+        self.sizes, self.i = sizes, 0
+    def update(self):
+        self.i = min(self.i + 1, len(self.sizes) - 1)
+    def winfo_width(self):
+        return self.sizes[self.i][0]
+    def winfo_height(self):
+        return self.sizes[self.i][1]
+
+
+def _fake_clock():
+    t = [0.0]
+    return (lambda: t[0]), (lambda s: t.__setitem__(0, t[0] + s))
+
+
+def test_settle_size_uses_real_fullscreen_window():
+    import scene
+    clock, sleep = _fake_clock()
+    root = _FakeRoot([(200, 200)] * 5 + [(1470, 923)] * 50)
+    assert scene.settle_size(root, (1470, 956), clock=clock, sleep=sleep) == (1470, 923)
+
+
+def test_settle_size_falls_back_to_screen_on_timeout():
+    import scene
+    clock, sleep = _fake_clock()
+    root = _FakeRoot([(200, 200)] * 10000)
+    assert scene.settle_size(root, (1470, 956), timeout=1.0, clock=clock,
+                             sleep=sleep) == (1470, 956)
+
+
+def test_team_color_swatch_hover_leave_has_no_error():
+    app, s = _settings()
+    lbl = s.team_rows[0][1]
+    s._swatch_hover(lbl, True)
+    assert int(lbl.cget("highlightthickness")) == 3
+    s._swatch_hover(lbl, False)      # warf vorher TclError: unknown color name ""
+    assert int(lbl.cget("highlightthickness")) == 0
+    app.quit()

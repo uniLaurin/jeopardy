@@ -390,15 +390,18 @@ class SettingsScene(Scene):
             )
             color_lbl.place(x=81, y=92, width=50, height=32)
             color_lbl.bind("<Button-1>", lambda e, idx=i: self._open_color_picker(idx))
-            color_lbl.bind("<Enter>", lambda e, lbl=color_lbl: lbl.config(
-                highlightbackground=GOLD, highlightthickness=3))
-            color_lbl.bind("<Leave>", lambda e, lbl=color_lbl: lbl.config(
-                highlightbackground="", highlightthickness=0))
+            color_lbl.bind("<Enter>", lambda e, lbl=color_lbl: self._swatch_hover(lbl, True))
+            color_lbl.bind("<Leave>", lambda e, lbl=color_lbl: self._swatch_hover(lbl, False))
 
             self.team_rows.append((entry, color_lbl, team["color"]))
 
         self.team_count_label.config(text=str(len(r.teams)))
         self._update_key_info()
+
+    def _swatch_hover(self, lbl, on):
+        """Akzent-Rahmen um das Farbfeld beim Hover ("" ist keine gültige Tk-Farbe)."""
+        lbl.config(highlightbackground=GOLD if on else CARD_BG,
+                   highlightthickness=3 if on else 0)
 
     def _add_team(self):
         if len(r.teams) >= r.MAX_TEAMS:
