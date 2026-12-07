@@ -4,9 +4,9 @@
 
 Jeopardy-Quizspiel für Firmenevents (ursprünglich ERGO). Komplett in **reinem tkinter** gebaut (kein PyQt5, kein tkmacosx), damit es cross-platform auf Mac und Windows als Executable läuft. **Audio** läuft über `pygame.mixer` — optional, das Spiel funktioniert auch ohne.
 
-## 📍 Aktueller Stand — Session 2026-12-07: Overhaul „TV-Studio“ (Branch `overhaul`)
+## 📍 Aktueller Stand — Session 2026-12-07: Overhaul „TV-Studio“ (nach `master` gemergt)
 
-> Branch `overhaul` (von `master`), nicht gemergt, nicht gepusht. Design: `docs/superpowers/specs/2026-12-07-overhaul-design.md`, Plan: `docs/superpowers/plans/2026-12-07-overhaul.md`, Mockups: `docs/superpowers/specs/2026-12-07-overhaul-mockups/`.
+> Branch `overhaul` per Fast-Forward nach `master` gemergt (lokal, **nicht gepusht**). Design: `docs/superpowers/specs/2026-12-07-overhaul-design.md`, Plan: `docs/superpowers/plans/2026-12-07-overhaul.md`, Mockups: `docs/superpowers/specs/2026-12-07-overhaul-mockups/`.
 
 **Gemacht (Tasks 1–12 des Plans):**
 - Alles läuft in **einem Fenster** (`scene.App`) mit Szenen statt einzelner `tk.Tk()`-Fenster pro Screen.
@@ -20,10 +20,21 @@ Jeopardy-Quizspiel für Firmenevents (ursprünglich ERGO). Komplett in **reinem 
 - Tests: `python3 -m pytest -q` → alles grün bis auf die 2 vorbestehenden Datenfehler (`test_categories_and_questions_match`, `test_each_category_has_enough_questions`). `test_settings_screen_constructable` ist jetzt grün. Automatischer End-to-End-Durchlauf (2 und 10 Teams, alle Themes, alle 35 Fragen) ohne Callback-Fehler.
 - `bash build.sh` baut `dist/Jeopardy.app` + `dist/Jeopardy-macOS-arm64.zip`; neue Module sind im Bundle.
 
+**Nach Laurins erstem Spieltest + Final-Review behoben:**
+- Vollbild auf MacBook mit Notch: App misst die echte Fenstergröße (`scene.settle_size`) — vorher war der untere Rand (~33 px) abgeschnitten.
+- Farbfeld-Hover in den Team-Karten warf `TclError` (leere Farbe).
+- Taste während der Kartenöffnung: Karte springt auf Vollbild (vorher blieb sie klein stehen).
+- Theme-Wechsel in den Settings behält ungespeicherte Fragenset-Eingaben + aktiven Tab (`settings._carry`).
+- Große Teamnamen im Intro werden auf 0,9 × Breite gekürzt.
+- Animationsloop läuft weiter, wenn ein Callback einen Fehler wirft (Fehler wird gemeldet).
+
+**Bekannte Kleinigkeiten (bewusst offen):** Antwortseite ohne Schriftanpassung/`!`-Umbruch; Leertaste während der Öffnung stoppt den Timer nicht; Startscreen ohne Tastenboxen/Teamanzahl aus der Spec; Board-Canvas-Bindings bleiben nach Szenenwechsel; Fragensets mit weniger Fragen als Werten → IndexError (vorbestehend).
+
 **⏭️ Offen:**
 - **Manueller Spieltest am echten Bildschirm** (Laurin): `JEOPARDY_FPS=1 python3 main.py` — 2 und 10 Teams, alle Themes, `A`/Leertaste/Niemand, Taste während des Öffnens, Übergänge, FPS-Ausgabe notieren. **Settings-Layout wurde nicht visuell geprüft** (nur per Tests).
 - Windows-Test (Flüssigkeit) — macht Laurin.
-- Danach: Merge nach `master`, Release-Tag (Laurin pusht selbst).
+- `git push origin master` + Release-Tag (Laurin pusht selbst).
+- `pip install pygame` im lokalen Python (miniforge), sonst kein Ton beim Start per `python3 main.py`.
 
 ## Architektur
 
@@ -193,7 +204,7 @@ PyInstaller kann NICHT cross-compilen. Mac-Build auf Mac, Windows-Build auf Wind
 ### GitHub Actions
 
 `.github/workflows/build.yml` baut automatisch für Mac + Windows. **Trigger:** Tag-Push (`v*`).
-Aktueller Versionsstand: zuletzt veröffentlicht **v10.1.0** (10-Teams-Feature); Overhaul liegt auf Branch `overhaul`, noch nicht released.
+Aktueller Versionsstand: zuletzt veröffentlicht **v10.1.0** (10-Teams-Feature); Overhaul ist auf `master` gemergt, noch nicht released.
 
 **Drei-Job-Struktur** (seit 2026-05-06, mirror von `build.sh`):
 - `build-macos` läuft auf `macos-15` (Apple Silicon; `macos-14` wurde von GitHub abgeschaltet, Stand 2026-12) → installiert `requirements.txt`, baut via `pyinstaller jeopardy.spec`, ad-hoc `codesign --force --deep -s -`, packt mit `ditto -c -k --sequesterRsrc --keepParent` → Artifact **`Jeopardy-macOS-arm64.zip`**.
