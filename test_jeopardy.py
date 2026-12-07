@@ -292,23 +292,6 @@ class TestEnsureDefaultQuestionset(unittest.TestCase):
         self.assertEqual(data["name"], "Custom")
 
 
-class TestGameModuleImport(unittest.TestCase):
-    """Test that game module constants and state are correct after import."""
-
-    def test_flip_in_progress_starts_false(self):
-        import game
-        self.assertFalse(game._flip_in_progress)
-
-    def test_grid_starts_empty(self):
-        import game
-        self.assertIsInstance(game.grid, list)
-
-    def test_answered_colors_are_valid(self):
-        import game
-        self.assertTrue(game.ANSWERED_BG.startswith("#"))
-        self.assertTrue(game.ANSWERED_FG.startswith("#"))
-
-
 class TestScoresEdgeCases(unittest.TestCase):
     """Test scores module handles edge cases."""
 

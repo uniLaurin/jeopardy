@@ -2,7 +2,16 @@
 
 import tkinter as tk
 
+import pytest
+
 import anim
+
+
+@pytest.fixture(autouse=True)
+def _no_audio(monkeypatch):
+    """Tests sollen keinen Ton abspielen."""
+    import audio_player
+    monkeypatch.setattr(audio_player, "play_music", lambda *a, **k: None)
 
 
 # ---------------------------------------------------------------------------
@@ -227,3 +236,83 @@ def test_ten_teams_keys():
     s = cs.CardState(has_answer=False)
     assert s.handle_key("0", "0", 10) == cs.Result(cs.AWARD, 9, False)
     assert cs.CardState(False).handle_key("ß", "ssharp", 10).action == cs.NOBODY
+
+
+# ---------------------------------------------------------------------------
+# Task 6: Board
+# ---------------------------------------------------------------------------
+
+def _key(ch):
+    return type("E", (), {"char": ch, "keysym": ch})()
+
+
+def _board(n_teams=4):
+    import game, scene
+    r.load_question_set("ergo_default.json")
+    r.teams = [{"name": f"Team {i + 1} mit sehr langem Namen", "color": "#ff0000"}
+               for i in range(n_teams)]
+    r.reset_game_state()
+    app = scene.App(fullscreen=False, size=(1280, 800))
+    app.root.withdraw()
+    b = game.BoardScene(app, on_done=lambda: None)
+    app.show(b, transition=False)
+    return app, b
+
+
+def test_format_question_separator():
+    import game
+    assert game.format_question("Wer ? ! Who ?") == "Wer ?\n\nWho ?"
+
+
+def test_key_during_opening_awards_once_and_frees_board():
+    app, b = _board()
+    b.open_card(0, 0)
+    assert b.busy
+    b.on_key(_key("1"))
+    b.on_key(_key("1"))
+    app.anim.advance(10)
+    assert r.team_points[0] == r.values[0] and not b.busy
+    assert r.to_be_switched_int == len(r.categories) * len(r.values) - 1
+    app.quit()
+
+
+def test_second_card_not_openable_while_busy():
+    app, b = _board()
+    b.open_card(0, 0)
+    b.open_card(1, 0)
+    assert not b.cells[1][0].answered
+    app.quit()
+
+
+def test_score_bar_fits_ten_teams():
+    app, b = _board(10)
+    items = app.canvas.find_withtag(b.tag + "-scorebar")
+    assert len(items) == 20
+    for item in items:
+        x1, _, x2, _ = app.canvas.bbox(item)
+        assert 0 <= x1 and x2 <= 1280
+    app.quit()
+
+
+def test_long_question_fits_screen():
+    app, b = _board()
+    r.questions[0][0] = "Sehr lange Frage " * 60
+    b.open_card(0, 0)
+    app.anim.advance(10)
+    _, y1, _, y2 = app.canvas.bbox(b.tag + "-question")
+    assert y2 - y1 <= 0.8 * 800
+    app.quit()
+
+
+def test_last_question_calls_on_done():
+    import game, scene
+    done = []
+    app, b = _board()
+    b.on_done = lambda: done.append(1)
+    r.to_be_switched_int = 1
+    b.open_card(0, 0)
+    app.anim.advance(10)
+    b.on_key(_key("5"))          # Niemand
+    app.anim.advance(10)
+    assert done == [1]
+    app.quit()

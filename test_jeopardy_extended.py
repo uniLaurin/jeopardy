@@ -4,8 +4,6 @@ edge cases not covered by test_jeopardy.py.
 
 Areas covered:
     - startscreen module-level flag reset and animation chain integrity
-    - game._flip_in_progress lifecycle (must reset between games)
-    - game._team_score_labels cleanup
     - LButton.set_text wrapping logic and separator handling
     - keyboard_input team key parsing
     - settings._parse_values input parsing edge cases
@@ -84,110 +82,9 @@ class TestStartscreenState(unittest.TestCase):
 # Game module: _flip_in_progress lifecycle
 # ===========================================================================
 
-class TestGameFlipState(unittest.TestCase):
-    """Test that game module state is correctly reset between runs."""
-
-    def test_flip_in_progress_starts_false(self):
-        import game
-        self.assertFalse(game._flip_in_progress)
-
-    def test_run_resets_flip_in_progress(self):
-        """REGRESSION: _flip_in_progress was a module global that persisted
-        across game.run() invocations. If a previous game ended unusually,
-        the flag could remain True and silently break the next game."""
-        import game
-        game._flip_in_progress = True
-
-        # Verify run() contains the reset (check source)
-        import inspect
-        src = inspect.getsource(game.run)
-        self.assertIn("_flip_in_progress", src)
-        self.assertIn("False", src)
-
-    def test_run_clears_grid(self):
-        import game
-        game.grid.append(["fake", "stuff"])
-        import inspect
-        src = inspect.getsource(game.run)
-        self.assertIn("grid.clear()", src)
-
-    def test_run_clears_score_labels(self):
-        import game
-        game._team_score_labels.append("fake_label")
-        import inspect
-        src = inspect.getsource(game.run)
-        self.assertIn("_team_score_labels.clear()", src)
-
-
 # ===========================================================================
 # LButton.set_text — text wrapping logic
 # ===========================================================================
-
-class TestSetTextWrapping(unittest.TestCase):
-    """Test the word-wrap logic in LButton.set_text — pure logic test using
-    a stub master so we don't need a real Tk window."""
-
-    def _make_lbutton_stub(self):
-        """Create a minimal stub of LButton with just the methods needed for
-        set_text. The real LButton needs Tk; we replicate the algorithm."""
-        # We'll just exercise the actual algorithm by calling set_text on a
-        # real (but withdrawn) Tk-based LButton.
-        import tkinter as tk
-        import game
-        root = tk.Tk()
-        root.withdraw()
-        lbl = game.LButton(root, p_width=100, p_height=100,
-                           font=("Arial", 12))
-        return root, lbl
-
-    def test_set_text_simple(self):
-        root, lbl = self._make_lbutton_stub()
-        try:
-            lbl.set_text("Hello world")
-            text = lbl.get_text()
-            self.assertIn("Hello", text)
-            self.assertIn("world", text)
-        finally:
-            root.destroy()
-
-    def test_set_text_with_separator(self):
-        """The '!' character is a separator between German and English versions."""
-        root, lbl = self._make_lbutton_stub()
-        try:
-            lbl.set_text("Frage ! Question")
-            text = lbl.get_text()
-            self.assertIn("Frage", text)
-            self.assertIn("Question", text)
-            # Separator should produce a double newline
-            self.assertIn("\n\n", text)
-        finally:
-            root.destroy()
-
-    def test_set_text_empty(self):
-        root, lbl = self._make_lbutton_stub()
-        try:
-            lbl.set_text("")
-            self.assertEqual(lbl.get_text(), "")
-        finally:
-            root.destroy()
-
-    def test_set_text_single_word(self):
-        root, lbl = self._make_lbutton_stub()
-        try:
-            lbl.set_text("Hello")
-            self.assertIn("Hello", lbl.get_text())
-        finally:
-            root.destroy()
-
-    def test_visible_text_applies_wrapped(self):
-        root, lbl = self._make_lbutton_stub()
-        try:
-            lbl.set_text("Hello world")
-            lbl.visible_text()
-            self.assertEqual(lbl.cget("text"), lbl.get_text())
-        finally:
-            root.destroy()
-
 
 # ===========================================================================
 # Settings _parse_values — number parsing logic
@@ -559,7 +456,7 @@ class TestMainFlowBranching(unittest.TestCase):
         i_start = src.find("startscreen.run()")
         i_ensure = src.find("ensure_default_questionset")
         i_reset = src.find("reset_game_state")
-        i_game = src.find("game.run()")
+        i_game = src.find("game.BoardScene")
         i_scores = src.find("scores.run()")
         self.assertLess(i_ensure, i_start)
         self.assertLess(i_start, i_reset)
@@ -798,29 +695,6 @@ class TestSettingsLoadingBehavior(unittest.TestCase):
 # ===========================================================================
 # Game module: cell counting and ANSWERED constants
 # ===========================================================================
-
-class TestGameModuleConstants(unittest.TestCase):
-
-    def test_answered_bg_is_dark(self):
-        import game
-        h = game.ANSWERED_BG.lstrip("#")
-        rgb = tuple(int(h[i:i+2], 16) for i in (0, 2, 4))
-        self.assertLess(sum(rgb), 384)  # < average gray
-
-    def test_answered_fg_is_dark(self):
-        import game
-        h = game.ANSWERED_FG.lstrip("#")
-        rgb = tuple(int(h[i:i+2], 16) for i in (0, 2, 4))
-        self.assertLess(sum(rgb), 384)
-
-    def test_grid_is_module_global(self):
-        import game
-        self.assertIsInstance(game.grid, list)
-
-    def test_team_score_labels_is_module_global(self):
-        import game
-        self.assertIsInstance(game._team_score_labels, list)
-
 
 # ===========================================================================
 # Integration: full save → load → reset → state cycle

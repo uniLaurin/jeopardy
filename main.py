@@ -20,6 +20,7 @@ import resources as r
 # Farb-Aliase bereits mit der gewählten Palette gebunden werden.
 r.apply_theme(r.load_current_theme())
 
+import scene
 import startscreen
 import settings
 import intro
@@ -47,7 +48,8 @@ def main():
 
     # 4. Intro → Board → Ergebnisse
     intro.run()
-    game.run()
+    app = scene.App()
+    app.run(game.BoardScene(app, on_done=app.quit))
     scores.run()
 
 
