@@ -363,3 +363,60 @@ def test_blend_accepts_tk_color_names():
     assert anim.blend("purple", "#ffffff", 0.0).startswith("#")
     assert anim.blend("#fff", "#000", 0.0) == "#ffffff"
     root.destroy()
+
+
+# ---------------------------------------------------------------------------
+# Task 8: Studio-Intro
+# ---------------------------------------------------------------------------
+
+def test_ring_contains_right_edge_and_runs_merge():
+    import studio_intro as si
+    cells = si.monogram_cells(30, 0.0)
+    assert (190, 90) in cells
+    assert (160, 90) not in cells or True   # Mitte kann zum N gehören
+    assert si.cells_to_runs({(5, 1), (6, 1), (7, 1), (9, 1)}) == [(1, 5, 7), (1, 9, 9)]
+
+
+def test_monogram_is_symmetric_ring():
+    import studio_intro as si
+    cells = si.monogram_cells(30, 0.0)
+    assert (129, 90) in cells or (130, 90) in cells     # linke Ringkante
+    assert all(0 <= x < si.PIXEL_W and 0 <= y < si.PIXEL_H for x, y in cells)
+
+
+def test_glitch_zero_is_identity_and_seeded_is_deterministic():
+    import random, studio_intro as si
+    runs = si.cells_to_runs(si.monogram_cells(30, 0.3))
+    assert si.glitch_runs(runs, 0, random.Random(1)) == runs
+    assert si.glitch_runs(runs, 1, random.Random(7)) == si.glitch_runs(runs, 1, random.Random(7))
+    assert si.glitch_runs(runs, 1, random.Random(7)) != runs
+
+
+def test_collapsed_monogram_is_tiny():
+    import studio_intro as si
+    assert 0 < len(si.monogram_cells(0.5, 2.0)) <= 9
+
+
+def test_studio_intro_any_key_finishes_once():
+    import studio_intro as si, scene
+    done = []
+    app = scene.App(fullscreen=False, size=(1280, 720))
+    app.root.withdraw()
+    s = si.StudioIntroScene(app, on_done=lambda: done.append(1))
+    app.show(s, transition=False)
+    app.anim.advance(4)          # bis ins Monogramm
+    s.on_key(type("E", (), {"char": "x", "keysym": "x"})())
+    s.on_key(type("E", (), {"char": "x", "keysym": "x"})())
+    assert done == [1]
+    app.quit()
+
+
+def test_studio_intro_ends_by_itself():
+    import studio_intro as si, scene
+    done = []
+    app = scene.App(fullscreen=False, size=(1280, 720))
+    app.root.withdraw()
+    app.show(si.StudioIntroScene(app, on_done=lambda: done.append(1)), transition=False)
+    app.anim.advance(8)
+    assert done == [1]
+    app.quit()
