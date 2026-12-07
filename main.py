@@ -50,10 +50,9 @@ def main():
     intro.run()
     app = scene.App()
 
-    def show_scores():
-        app.show(scores.ScoresScene(app, on_done=app.quit))
-
-    app.run(game.BoardScene(app, on_done=show_scores))
+    board = game.BoardScene(
+        app, on_done=lambda: app.show(scores.ScoresScene(app, on_done=app.quit)))
+    app.run(board)
 
 
 if __name__ == "__main__":
